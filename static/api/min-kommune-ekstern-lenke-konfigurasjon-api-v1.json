@@ -1,0 +1,301 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "KS Min Kommune: Ekstern Lenke Konfigurasjon API",
+    "description": "API for forvaltning av eksterne lenker i Min Kommune.",
+    "contact": {
+      "name": "Fiks-brukerstøtte",
+      "url": "https://developers.fiks.ks.no/",
+      "email": "fiks@ksdigital.no"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "https://forvaltning.fiks.ks.no",
+      "description": "KS Fiks API host"
+    },
+    {
+      "url": "https://forvaltning.fiks.test.ks.no",
+      "description": "KS Fiks API test host"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "EksternLenke",
+      "description": "API for å konfigurere eksterne lenker for Min Kommune"
+    }
+  ],
+  "paths": {
+    "/min-kommune/api/v1/konfigurasjon/ekstern-lenke/{fiksOrgId}/{type}": {
+      "parameters": [
+        {
+          "name": "fiksOrgId",
+          "in": "path",
+          "description": "Fiks-organisasjonen den eksterne lenken gjelder for.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "type",
+          "in": "path",
+          "description": "Lenketypen for lenken som skal hentes, lagres eller slettes.",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/EksternLenketype"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "EksternLenke"
+        ],
+        "summary": "Hent konfigurert ekstern lenke av en gitt type for en Fiks-organisasjon",
+        "operationId": "hentEksternLenke",
+        "responses": {
+          "200": {
+            "description": "Fiks-organisasjonens konfigurerte eksterne lenke.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EksternLenke"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UgyldigForesporsel"
+          },
+          "401": {
+            "$ref": "#/components/responses/IkkeAutentisert"
+          },
+          "403": {
+            "$ref": "#/components/responses/IngenTilgang"
+          },
+          "404": {
+            "$ref": "#/components/responses/EksternLenkeIkkeFunnet"
+          },
+          "500": {
+            "$ref": "#/components/responses/Systemfeil"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EksternLenke"
+        ],
+        "summary": "Lagre ekstern lenke for en Fiks-organisasjon",
+        "description": "Oppretter en ny eller oppdaterer en eksisterende ekstern lenke for en Fiks-organisasjon.",
+        "operationId": "lagreEksternLenke",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "description": "URL til den eksterne lenken.",
+                    "example": "https://www.bergen.kommune.no/minside#/innbygger/fakturaer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ekstern lenke opprettet."
+          },
+          "204": {
+            "description": "Ekstern lenke oppdatert."
+          },
+          "400": {
+            "$ref": "#/components/responses/UgyldigForesporsel"
+          },
+          "401": {
+            "$ref": "#/components/responses/IkkeAutentisert"
+          },
+          "403": {
+            "$ref": "#/components/responses/IngenTilgang"
+          },
+          "500": {
+            "$ref": "#/components/responses/Systemfeil"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "EksternLenke"
+        ],
+        "summary": "Slett en ekstern lenke for en Fiks-organisasjon",
+        "operationId": "slettEksternLenke",
+        "responses": {
+          "204": {
+            "description": "Ekstern lenke slettet."
+          },
+          "400": {
+            "$ref": "#/components/responses/UgyldigForesporsel"
+          },
+          "401": {
+            "$ref": "#/components/responses/IkkeAutentisert"
+          },
+          "403": {
+            "$ref": "#/components/responses/IngenTilgang"
+          },
+          "404": {
+            "$ref": "#/components/responses/EksternLenkeIkkeFunnet"
+          },
+          "500": {
+            "$ref": "#/components/responses/Systemfeil"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "UgyldigForesporsel": {
+        "description": "Ugyldig forespørsel, for eksempel ugyldig `fiksOrgId` eller ukjent lenketype.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "EksternLenkeIkkeFunnet": {
+        "description": "Ekstern lenke ble ikke funnet for den gitte Fiks-organisasjonen og lenketypen. Det er uproblematisk siden det bare betyr at lenken ikke har blitt konfigurert av Fiks-organisasjonen.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "IkkeAutentisert": {
+        "description": "Manglende eller ugyldig autentisering.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "IngenTilgang": {
+        "description": "Den autentiserte brukeren har ikke tilgang til Fiks-organisasjonens konfigurasjon.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Systemfeil": {
+        "description": "Systemfeil",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorMessage": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": "string"
+          },
+          "errorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "originalPath": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "errorJson": {
+            "type": "string"
+          }
+        }
+      },
+      "EksternLenke": {
+        "type": "object",
+        "description": "Lenke til en ekstern ressurs for en gitt Fiks-organisasjon.",
+        "required": [
+          "type",
+          "url"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EksternLenketype"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL til den eksterne lenken.",
+            "example": "https://www.bergen.kommune.no/minside#/innbygger/fakturaer"
+          }
+        }
+      },
+      "EksternLenketype": {
+        "type": "string",
+        "enum": [
+          "POSTKASSE",
+          "EIENDOM",
+          "SAK",
+          "SKJEMA",
+          "FAKTURA"
+        ]
+      }
+    }
+  }
+}
