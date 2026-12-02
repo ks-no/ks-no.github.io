@@ -32,6 +32,58 @@
     }
   ],
   "paths": {
+    "/min-kommune/api/v1/innbygger/felles/eksterne-lenker": {
+      "get": {
+        "tags": [
+          "FellesInnbygger"
+        ],
+        "summary": "Hent eksterne lenker for en meldingstype",
+        "description": "Returnerer konfigurerte lenker av valgt type fra kommuner og fylkeskommuner den autentiserte innbyggeren har tilknytning til.",
+        "operationId": "hentEksterneLenker",
+        "parameters": [
+          {
+            "name": "lenketype",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EksternLenketype"
+            }
+          },
+          {
+            "name": "onBehalfOf",
+            "in": "query",
+            "description": "Organisasjonsnummer for organisasjonen innbyggeren handler på vegne av. Krever fullmakt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Én lenke per tilknyttet organisasjon som har konfigurert valgt type. Listen kan være tom.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EksternLenke"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/IkkeAutentisert"
+          },
+          "403": {
+            "$ref": "#/components/responses/IngenTilgang"
+          },
+          "500": {
+            "$ref": "#/components/responses/Systemfeil"
+          }
+        }
+      }
+    },
     "/min-kommune/api/v1/innbygger/felles/kontaktinformasjon": {
       "get": {
         "tags": [
@@ -177,6 +229,38 @@
       }
     },
     "schemas": {
+      "EksternLenketype": {
+        "type": "string",
+        "enum": [
+          "POSTKASSE",
+          "EIENDOM",
+          "SAK",
+          "SKJEMA",
+          "FAKTURA"
+        ]
+      },
+      "EksternLenke": {
+        "type": "object",
+        "required": [
+          "fiksOrgId",
+          "tittel",
+          "url"
+        ],
+        "properties": {
+          "fiksOrgId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tittel": {
+            "type": "string",
+            "description": "Navnet på kommunen eller fylkeskommunen. Hvis navnet mangler, brukes lenkens vertsnavn eller en standardtittel."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
       "Forsideinfo": {
         "type": "object",
         "description": "Objekt med meldingstyper som har innhold for innbyggeren som nøkler. Meldingstyper uten innhold utelates. Andre nøkler enn de definerte meldingstypene er ikke tillatt.",
