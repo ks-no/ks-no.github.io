@@ -513,7 +513,7 @@
       },
       "put": {
         "summary": "Oppdater pakke",
-        "description": "Erstatter tittel, beskrivelse, pakkeType, terskelregler, spørsmålene (utvalg og rekkefølge) og poengoverstyringene i pakkeversjonen. En integrasjon kan bare oppdatere utkast. En root-administrator kan oppdatere pakken på plass uansett status, uten ny versjon; endringen slår da inn i alle skjemaversjoner som inneholder pakkeversjonen. Innleverte selvdeklareringer har frosset innholdet og påvirkes ikke.",
+        "description": "Erstatter tittel, beskrivelse, pakkeType, terskelregler, spørsmålene (utvalg og rekkefølge) og poengoverstyringene i pakkeversjonen. En integrasjon kan bare oppdatere utkast. En root-administrator kan oppdatere et utkast fritt, og en publisert eller arkivert pakke (eller en pakke i en publisert eller arkivert skjemaversjon) på plass bare når spørsmålsutvalget, poengoverstyringene, terskelreglene og skjemaversjonen er uendret; da kan tittel, beskrivelse, pakkeType og rekkefølge rettes. Alle andre endringer gir 409; da må det opprettes en ny versjon. Innleverte selvdeklareringer har eget øyeblikksbilde av innholdet og påvirkes ikke.",
         "operationId": "oppdaterPakke",
         "tags": [
           "Pakke"
@@ -561,7 +561,7 @@
             }
           },
           "409": {
-            "description": "Pakken er ikke et utkast, og kalleren er ikke root-administrator"
+            "description": "Pakken er ikke et utkast og kalleren er ikke root-administrator, eller pakken er publisert eller arkivert og endringen gjelder mer enn tittel, beskrivelse, pakkeType eller rekkefølge"
           }
         },
         "security": [
@@ -654,7 +654,7 @@
       },
       "post": {
         "summary": "Legg til et nytt spørsmål i en pakkeversjon",
-        "description": "Oppretter et nytt spørsmål og legger det sist i pakkeversjonen, uansett status. Kun for root-administrator. id må være unik i alle skjemaversjonene pakkeversjonen inngår i. Spørsmålet blir med i skjemaversjonene gjennom pakken.",
+        "description": "Oppretter et nytt spørsmål og legger det sist i pakkeversjonen. Kun for root-administrator, og bare når pakkeversjonen er et utkast som ikke inngår i en publisert eller arkivert skjemaversjon; ellers gir kallet 409 og det må opprettes en ny versjon. id må være unik i alle skjemaversjonene pakkeversjonen inngår i. Spørsmålet blir med i skjemaversjonene gjennom pakken.",
         "operationId": "leggTilSporsmalIPakke",
         "tags": [
           "Pakke"
@@ -723,7 +723,7 @@
             }
           },
           "409": {
-            "description": "Et spørsmål med samme id finnes allerede i en skjemaversjon pakken inngår i",
+            "description": "Pakkeversjonen er publisert eller arkivert eller inngår i en slik skjemaversjon, eller et spørsmål med samme id finnes allerede i en skjemaversjon pakken inngår i",
             "content": {
               "application/json": {
                 "schema": {
@@ -1039,7 +1039,7 @@
     "/sporsmalsbank/api/v1/sporsmal/versjoner/{sporsmalVersjonId}": {
       "put": {
         "summary": "Erstatt innholdet i en spørsmålsversjon på plass",
-        "description": "Erstatter innholdet i spørsmålsversjonen — tekster, svartype, kravomrade, svaralternativer og referanser — uten å lage en ny versjon. id og rekkefolge står urørt: selvdeklareringssvar peker på spørsmålet med id, og rekkefølgen eies av pakken. Kun for root-administrator. Gjelder alle statuser, og endringen slår inn i alle pakke- og skjemaversjoner som peker på spørsmålsversjonen (se konsekvens-endepunktet). Innleverte selvdeklareringer har frosset innholdet og påvirkes ikke. Poengoverstyringer for svaralternativer som ikke lenger finnes, fjernes.",
+        "description": "Erstatter innholdet i spørsmålsversjonen — tekster, svartype, kravomrade, svaralternativer og referanser — uten å lage en ny versjon. id og rekkefolge står urørt: selvdeklareringssvar peker på spørsmålet med id, og rekkefølgen eies av pakken. Kun for root-administrator. Så lenge spørsmålsversjonen ikke inngår i en publisert eller arkivert pakke- eller skjemaversjon, kan alt erstattes. Når den gjør det, kan bare rene tekstrettinger gjøres på plass: tekst og hjelpetekst på spørsmålet, og tekst og beskrivelse på svaralternativene, mens svaralternativene (id), poeng, rekkefølge, svartype, kravomrade og referanser er uendret. Alle andre endringer gir 409; da må det opprettes en ny versjon. Tekstrettingen slår inn i alle pakke- og skjemaversjoner som peker på spørsmålsversjonen (se konsekvens-endepunktet). Innleverte selvdeklareringer har eget øyeblikksbilde av innholdet og påvirkes ikke av endringer her. Poengoverstyringer for svaralternativer som ikke lenger finnes, fjernes.",
         "operationId": "erstattSporsmalVersjon",
         "tags": [
           "Spørsmål"
@@ -1099,6 +1099,16 @@
           },
           "404": {
             "description": "Spørsmålsversjonen finnes ikke",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Spørsmålsversjonen inngår i en publisert eller arkivert pakke- eller skjemaversjon, og endringen er mer enn en tekstretting. Opprett en ny versjon.",
             "content": {
               "application/json": {
                 "schema": {
