@@ -316,6 +316,81 @@
         }
       }
     },
+    "/autorisasjon-update/api/v1/ressurs/{ressurs}/flytt-til-organisasjon": {
+      "post": {
+        "tags": [
+          "Ressurs"
+        ],
+        "description": "Flytter en løvnode mellom to FiksOrg. Alle tilganger på løvnoden fjernes. Krever ADMIN på ROOT-ressursen.",
+        "summary": "Flytter en løvnode mellom to FiksOrg",
+        "operationId": "flyttRessursTilAnnenOrganisasjon",
+        "parameters": [
+          {
+            "name": "ressurs",
+            "in": "path",
+            "description": "Løvnoden som skal flyttes",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Hvor ressursen flyttes fra og til, og hvorfor",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlyttTilOrganisasjonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Ressursen er flyttet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlyttTilOrganisasjonResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Feil i inputdata. Meldingen sier hva som er galt: ressursen er ikke en løvnode, ressursen ligger ikke i fraOrganisasjon, nyForeldreRessurs ligger ikke i tilOrganisasjon, ny forelder har ikke samme type som dagens forelder, ressurstypen er ikke tillatt under den nye forelderen, fraOrganisasjon og tilOrganisasjon er like, eller begrunnelsen er tom, for kort eller for lang",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Mangler ADMIN på ROOT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressursen i stien finnes ikke, eller fraOrganisasjon, tilOrganisasjon eller nyForeldreRessurs peker på en FiksOrg eller ressurs som ikke finnes eller er slettet. Meldingen sier hvilken av dem som mangler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/autorisasjon-update/api/v1/ressurs/{ressurs}": {
       "delete": {
         "tags": [
@@ -665,6 +740,65 @@
           }
         },
         "description": "En request for å flytte en ressurs i treet"
+      },
+      "FlyttTilOrganisasjonRequest": {
+        "required": [
+          "fraOrganisasjon",
+          "tilOrganisasjon",
+          "nyForeldreRessurs",
+          "begrunnelse"
+        ],
+        "type": "object",
+        "properties": {
+          "fraOrganisasjon": {
+            "type": "string",
+            "description": "FiksOrg ressursen ligger i nå",
+            "format": "uuid"
+          },
+          "tilOrganisasjon": {
+            "type": "string",
+            "description": "FiksOrg ressursen skal flyttes til. Må være en annen enn fraOrganisasjon",
+            "format": "uuid"
+          },
+          "nyForeldreRessurs": {
+            "type": "string",
+            "description": "Ressurs ID for ny foreldre ressurs i tilOrganisasjon",
+            "format": "uuid"
+          },
+          "begrunnelse": {
+            "maxLength": 500,
+            "minLength": 10,
+            "pattern": "^\\S([^\\n\\r\\t]*\\S)?$",
+            "type": "string",
+            "description": "Hvorfor ressursen flyttes. Mellom 10 og 500 tegn, kan ikke starte eller slutte med mellomrom, og kan ikke inneholde linjeskift eller tabulator"
+          },
+          "referanse": {
+            "maxLength": 100,
+            "pattern": "^\\S([^\\n\\r\\t]*\\S)?$",
+            "type": "string",
+            "description": "Valgfri referanse, for eksempel saksnummer. Maks 100 tegn, kan ikke starte eller slutte med mellomrom, og kan ikke inneholde linjeskift eller tabulator"
+          }
+        },
+        "description": "En request for å flytte en løvnode til en annen FiksOrg"
+      },
+      "FlyttTilOrganisasjonResponse": {
+        "required": [
+          "antallFjernedeTilganger",
+          "ressurs"
+        ],
+        "type": "object",
+        "properties": {
+          "ressurs": {
+            "$ref": "#/components/schemas/Ressurs"
+          },
+          "antallFjernedeTilganger": {
+            "minimum": 0,
+            "type": "integer",
+            "description": "Antall tilganger som ble fjernet fra ressursen",
+            "format": "int32"
+          }
+        },
+        "description": "Resultatet av å flytte en løvnode til en annen FiksOrg"
       },
       "OppdaterRessursRequest": {
         "required": [
