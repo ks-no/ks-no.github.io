@@ -279,7 +279,7 @@
       "Belop": {
         "type": "string",
         "pattern": "^-?\\d+(\\.\\d{1,2})?$",
-        "description": "Beløp med inntil to desimaler og punktum som desimalskilletegn. Negativt beløp brukes bare ved reversering. Max 18 tegn",
+        "description": "Beløp med inntil to desimaler og punktum som desimalskilletegn. Negativt beløp reduserer en sum. Max 18 tegn",
         "example": "8200000.00",
         "maxLength": 18
       },
@@ -287,8 +287,7 @@
         "type": "object",
         "required": [
           "tilskuddskontoId",
-          "posteringType",
-          "belop"
+          "posteringType"
         ],
         "properties": {
           "tilskuddskontoId": {
@@ -349,13 +348,13 @@
           },
           "belop": {
             "$ref": "#/components/schemas/Belop",
-            "description": "Beløp med inntil to desimaler og punktum som desimalskilletegn. Negativt beløp ved reversering.",
+            "description": "Beløp med inntil to desimaler og punktum som desimalskilletegn. Negativt beløp reduserer en sum. Ignoreres for REVERSERT POSTERING.",
             "example": "8200000.00"
           },
           "reversererId": {
             "type": "string",
             "format": "uuid",
-            "description": "Id til posteringen som reverseres. For INNVILGET og UTBETALING kan reverseringene til sammen ikke overstige beløpet på originalen."
+            "description": "Id til posteringen som reverseres. Hele det som er igjen på posteringen annulleres."
           }
         }
       },
@@ -451,7 +450,7 @@
           },
           "belop": {
             "$ref": "#/components/schemas/Belop",
-            "description": "Beløp på posteringen. Oppgis med to desimaler og punktum som desimalskilletegn. Negativt beløp ved reversering.",
+            "description": "Beløp på posteringen. Oppgis med to desimaler og punktum som desimalskilletegn. Negativt beløp reduserer en sum.",
             "example": "40000.00"
           },
           "valuta": {
@@ -504,7 +503,7 @@
         }
       },
       "409Duplicate": {
-        "description": "Allerede mottatt, eller en postering denne avhenger av, er ikke registrert ennå. Den siste kan prøves igjen etter `Retry-After`.\n\n- `TILSKUDD-3014`: avsetningen på utlysingen er ikke registrert ennå\n- `TILSKUDD-3015`: innvilgningen er ikke registrert ennå\n- `TILSKUDD-3016`: posteringen som reverseres, er ikke registrert ennå\n- `TILSKUDD-3017`: posteringen er allerede mottatt (idempotens via `tilskuddskontoId`)\n- `TILSKUDD-3031`: søknadsbeløpet er ikke registrert ennå\n- `TILSKUDD-3032`: søknadsbeløpet er reversert og ikke erstattet",
+        "description": "Allerede mottatt, en avhengig postering mangler eller kontoen ble endret samtidig (prøv igjen etter `Retry-After`).\n\n- `TILSKUDD-3014`: avsetningen mangler\n- `TILSKUDD-3015`: innvilgningen mangler\n- `TILSKUDD-3016`: posteringen som reverseres, mangler\n- `TILSKUDD-3017`: allerede mottatt\n- `TILSKUDD-3043`: kontoen ble endret samtidig",
         "content": {
           "application/json": {
             "schema": {
