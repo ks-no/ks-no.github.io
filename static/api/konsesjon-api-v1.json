@@ -1251,109 +1251,6 @@
         }
       }
     },
-    "/konsesjon-api/v1/eiendom/boplikt/{knr}/{gnr}/{bnr}/{fnr}/{snr}": {
-      "get": {
-        "tags": [
-          "Eiendom"
-        ],
-        "description": "Returnerer om en egenerklæring er påkrevd for eiendommen og om det er boplikt",
-        "operationId": "getEgenerklaeringPaakrevdAndBoplikt",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "knr",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "gnr",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "bnr",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "fnr",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "snr",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EgenerklaeringPaakrevdOgBopliktResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Feil input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorMessage"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Ikke tilgang – bearer token ikke sendt",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorMessage"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Ikke tilgang",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorMessage"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Ingen treff",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorMessage"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/konsesjon-api/v1/egenerklaering/manuell-behandling": {
       "post": {
         "tags": [
@@ -1509,6 +1406,88 @@
           },
           "409": {
             "description": "Konflikt - Hovedsjekk er ikke fullført eller sendte ikke til relasjonssjekk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konsesjon-api/v1/egenerklaering/{avklaringsId}/boplikt": {
+      "post": {
+        "tags": [
+          "Egenerklaering"
+        ],
+        "description": "Sender inn om erververen påtar seg boplikt. Brukes når relasjonssjekken har gitt status AVVENTER_BOPLIKT_AVKLARING. Etter dette er egenerklæringen ferdigstilt.",
+        "operationId": "postBoplikt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avklaringsId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BopliktRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Boplikt registrert",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InnsendtSkjemaStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ikke tilgang – bearer token ikke sendt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt - Skjemaet venter ikke på avklaring av boplikt",
             "content": {
               "application/json": {
                 "schema": {
@@ -2154,7 +2133,7 @@
         ],
         "properties": {
           "erververId": {
-            "$ref": "#/components/schemas/ErververId"
+            "$ref": "#/components/schemas/HovedsjekkErververId"
           },
           "epost": {
             "type": "string",
@@ -2361,6 +2340,13 @@
           },
           "eierandel": {
             "$ref": "#/components/schemas/Eierandel"
+          },
+          "kobledeEiendommer": {
+            "type": "array",
+            "description": "Eiendommer som er koblet til denne eiendommen. Inneholder bare ett nivå; eiendommene her har ingen egne kobledeEiendommer.",
+            "items": {
+              "$ref": "#/components/schemas/KobletEiendomData"
+            }
           }
         },
         "required": [
@@ -2493,6 +2479,34 @@
           "navn": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "HovedsjekkErververId": {
+        "type": "object",
+        "description": "Erververen i hovedsjekken: nøyaktig ett av fødselsnummer (person) eller organisasjonsnummer (virksomhet), og navn.",
+        "required": [
+          "navn"
+        ],
+        "properties": {
+          "foedselsnummer": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 11,
+            "maxLength": 11,
+            "pattern": "^\\d{11}$"
+          },
+          "organisasjonsnummer": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 9,
+            "maxLength": 9,
+            "pattern": "^\\d{9}$"
+          },
+          "navn": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Erververens navn. Sendes videre til LDIR."
           }
         }
       },
@@ -2861,8 +2875,24 @@
           },
           "innsendtSkjemaStatus": {
             "$ref": "#/components/schemas/InnsendtSkjemaStatus"
+          },
+          "kanHentePdf": {
+            "type": "boolean",
+            "description": "Angir om skjemaets status tillater uthenting av PDF."
+          },
+          "skjemaType": {
+            "$ref": "#/components/schemas/SkjemaType"
           }
         }
+      },
+      "SkjemaType": {
+        "type": "string",
+        "description": "Hvilket LDIR-skjema konsesjonsavklaringen gjelder.",
+        "enum": [
+          "LDIR356_ROEDT",
+          "LDIR359_BLAATT",
+          "LDIR360_GROENT"
+        ]
       },
       "ManuellBehandlingRequest": {
         "type": "object",
@@ -2874,21 +2904,23 @@
           "valgtPunkt": {
             "type": "string",
             "enum": [
-              "BEBYGD",
-              "UBEBYGD_TOMT",
-              "UBEBYGD_TOMT_I_OMRAADE_FOR_BEBYGGELSE",
-              "ANDRE_UBEBYGDE_AREALER",
-              "SAERTILFELLE_C",
-              "SAERTILFELLE_D",
-              "SAERTILFELLE_F",
-              "SAERTILFELLE_G",
-              "SAERTILFELLE_I",
-              "SAERTILFELLE_J",
-              "SAERTILFELLE_K",
-              "SAERTILFELLE_L",
-              "SAERTILFELLE_M",
-              "SAERTILFELLE_N",
-              "SAERTILFELLE_O"
+              "GROENT_PUNKT3",
+              "GROENT_PUNKT4",
+              "GROENT_PUNKT5",
+              "GROENT_PUNKT6",
+              "GROENT_PUNKT7_BOPLIKT",
+              "GROENT_PUNKT7_UTEN_BOPLIKT",
+              "GROENT_PUNKT8_BOPLIKT",
+              "GROENT_PUNKT8_UTEN_BOPLIKT",
+              "ROEDT_PUNKT3_A",
+              "ROEDT_PUNKT3_B",
+              "ROEDT_PUNKT3_C",
+              "ROEDT_PUNKT4",
+              "ROEDT_PUNKT5_A",
+              "ROEDT_PUNKT5_B",
+              "ROEDT_PUNKT6",
+              "ROEDT_PUNKT7",
+              "SOEKNAD"
             ]
           },
           "konsesjonsavklaringIder": {
@@ -2906,18 +2938,28 @@
         "enum": [
           "FERDIGSTILT_AUTOMATISK_GODKJENT",
           "FERDIGSTILT_TRENGER_MANUELL_OPPFOELGING",
-          "MANUELL_UTFYLLING_LDIR_360_GROENT",
-          "MANUELL_UTFYLLING_BEBYGD_LDIR_356_ROEDT",
-          "MANUELL_UTFYLLING_UBEBYGD_LDIR_356_ROEDT",
+          "KREVER_MANUELL_INNSENDING",
           "AVVENTER_RELASJONSSJEKK_MED_ODEL",
           "AVVENTER_RELASJONSSJEKK_UTEN_ODEL",
-          "AVVENTER_BOPLIKTS_UNNTAK_LDIR_356_ROEDT",
-          "AVVENTER_BOPLIKTS_UNNTAK_LDIR_356_ROEDT_UTEN_SLEKTSKAP",
-          "TRENGER_BOPLIKT_AVKLARING",
-          "TRENGER_KONSESJONSFORHOLD_AVKLARING",
-          "TRENGER_MANUELL_UTFYLLING_GRUNNET_TEIGDATA",
+          "AVVENTER_BOPLIKT_AVKLARING",
           "TRENGER_SOEKNAD"
         ]
+      },
+      "BopliktRequest": {
+        "type": "object",
+        "description": "Erververens svar på om de påtar seg boplikt",
+        "required": [
+          "erververPaatarSegBoplikt"
+        ],
+        "properties": {
+          "erververPaatarSegBoplikt": {
+            "type": "boolean"
+          },
+          "forklaring": {
+            "type": "string",
+            "description": "Hvorfor erververen ikke påtar seg boplikt, f.eks. at huset ikke er beboelig. Uten forklaring må erververen søke konsesjon."
+          }
+        }
       },
       "RelasjonInput": {
         "type": "object",
@@ -2943,35 +2985,6 @@
           }
         }
       },
-      "BopliktResponse": {
-        "type": "object",
-        "properties": {
-          "harBoplikt": {
-            "type": "string",
-            "enum": [
-              "JA",
-              "NEI",
-              "MULIGENS"
-            ]
-          },
-          "bopliktForklaringResponse": {
-            "type": "string",
-            "enum": [
-              "NEDSATT_KONSESJONSGRENSE_DEKKER_IKKE_HELE_EIENDOMMEN",
-              "HVIS_IKKE_ARVER_FRA_SLEKTSKAP",
-              "HVIS_EIENDOM_UNDER_OPPFOERING_OG_I_OMRAADE_REGULERT_TIL_BOLIGFORMAAL",
-              "HVIS_UBEBYGD_EIENDOM_I_OMRAADE_REGULERT_TIL_BOLIGFORMAAL",
-              "BRUKT_SOM_HELAARSBOLIG",
-              "HVIS_BRUKT_SOM_HELAARSBOLIG",
-              "ANDRE_AVGRENSNINGER"
-            ]
-          },
-          "andreAvgrensninger": {
-            "type": "string",
-            "description": "Beskrivelse av andre avgrensninger. Satt når bopliktForklaringResponse er ANDRE_AVGRENSNINGER."
-          }
-        }
-      },
       "PresjekkRequest": {
         "type": "object",
         "properties": {
@@ -2980,22 +2993,6 @@
             "items": {
               "$ref": "#/components/schemas/EiendomsId"
             }
-          }
-        }
-      },
-      "EgenerklaeringPaakrevdOgBopliktResponse": {
-        "type": "object",
-        "properties": {
-          "egenerklaeringPaakrevd": {
-            "type": "string",
-            "enum": [
-              "JA",
-              "NEI",
-              "IKKE_TILLATT"
-            ]
-          },
-          "boplikt": {
-            "$ref": "#/components/schemas/BopliktResponse"
           }
         }
       },
