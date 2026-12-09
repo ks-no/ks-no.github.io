@@ -22,40 +22,36 @@
   ],
   "tags": [
     {
-      "name": "Megler - Eiendom",
-      "description": "Oppslag om eiendommen som kan gjøres før en konsesjonsavklaring startes"
-    },
-    {
       "name": "Megler - Konsesjonsavklaring",
       "description": "API for konsesjonsavklaring ved eiendomssalg"
     }
   ],
   "paths": {
-    "/konsesjon/api/v1/eiendomssalg/egenerklaering/paakrevd": {
+    "/konsesjon/api/v1/eiendomssalg/avklaring": {
       "post": {
         "tags": [
-          "Megler - Eiendom"
+          "Megler - Konsesjonsavklaring"
         ],
-        "summary": "Sjekk om egenerklæring kreves",
-        "description": "Slår opp om en egenerklæring er påkrevd for eiendommen, og om eiendommen har boplikt. Kallet oppretter ingen konsesjonsavklaring og kan brukes før en avklaring startes.",
-        "operationId": "hentEgenerklaeringPaakrevdOgBoplikt",
+        "summary": "Start konsesjonsavklaring",
+        "description": "Starter en konsesjonsavklaring for hovedeiendommen og eventuelle tilleggseiendommer. Henter arealopplysninger og koblinger, vurderer boplikt og kjører presjekk for hele ervervet. Hvert kall oppretter en ny konsesjonsavklaring.",
+        "operationId": "startKonsesjonsavklaring",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Matrikkelnummer"
+                "$ref": "#/components/schemas/StartRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
-          "200": {
-            "description": "Krav om egenerklæring og boplikt hentet",
+          "201": {
+            "description": "Konsesjonsavklaring opprettet og presjekk gjennomført",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EgenerklaeringPaakrevdOgBopliktResponse"
+                  "$ref": "#/components/schemas/PresjekkResponse"
                 }
               }
             }
@@ -81,7 +77,7 @@
             }
           },
           "403": {
-            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.QUERY eller KONSESJON.UPDATE",
+            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.UPDATE",
             "content": {
               "application/json": {
                 "schema": {
@@ -91,7 +87,7 @@
             }
           },
           "404": {
-            "description": "Ingen treff - Fant ingen eiendommer som matchet søkekriteriene",
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,7 +97,213 @@
             }
           },
           "502": {
-            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig",
+            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig, eller ga et ufullstendig svar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konsesjon/api/v1/eiendomssalg/avklaring/{avklaringsId}/manuelt-innsendte-eiendommer": {
+      "post": {
+        "tags": [
+          "Megler - Konsesjonsavklaring"
+        ],
+        "summary": "Legg til manuelt innsendte eiendommer",
+        "description": "Legger til eiendommer i ervervet og kjører presjekk på nytt. Kan gjentas før hovedsjekk.",
+        "operationId": "leggTilManueltInnsendteEiendommer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avklaringsId",
+            "description": "ID-en til konsesjonsavklaringen",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManueltInnsendteEiendommerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Oppdatert presjekk og eiendomsdata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresjekkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Feil input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ikke autentisert – bearer token mangler eller er ugyldig",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.UPDATE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt - Eiendommer kan ikke endres i gjeldende status, f.eks. etter hovedsjekk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig, eller ga et ufullstendig svar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Megler - Konsesjonsavklaring"
+        ],
+        "summary": "Fjern manuelt innsendte eiendommer",
+        "description": "Fjerner manuelt innsendte eiendommer fra ervervet og kjører presjekk på nytt. Kan gjentas før hovedsjekk.",
+        "operationId": "fjernManueltInnsendteEiendommer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avklaringsId",
+            "description": "ID-en til konsesjonsavklaringen",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManueltInnsendteEiendommerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Oppdatert presjekk og eiendomsdata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresjekkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Feil input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ikke autentisert – bearer token mangler eller er ugyldig",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.UPDATE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt - Eiendommer kan ikke endres i gjeldende status, f.eks. etter hovedsjekk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig, eller ga et ufullstendig svar",
             "content": {
               "application/json": {
                 "schema": {
@@ -119,7 +321,7 @@
           "Megler - Konsesjonsavklaring"
         ],
         "summary": "Kjør hovedsjekk",
-        "description": "Sender inn erververne med eierandeler og kjører hovedsjekk av egenerklæringen. Sender så alle konsesjonsavklaringer til godkjenning. Det opprettes én oppgave i Min Kommune per konsesjonsavklaring, der erververen og eventuelle signaturberettigede personer må godkjenne selv. Megleren godkjenner ikke. Hver konsesjonsavklaring må ha status KLAR_FOR_BEKREFTELSE for at en oppgave skal kunne opprettes.",
+        "description": "Sender inn erververne med eierandeler og forsøker å ferdigstille egenerklæringen for hver erverver automatisk. Oppgi eierandel for alle eiendommer der kreverInnsendtEierandel er true. Det opprettes én konsesjonsavklaring per erverver. Konsesjonsavklaringer som blir ferdigstilt sendes automatisk til godkjenning: det opprettes én oppgave i Min Kommune per konsesjonsavklaring, der erververen og eventuelle signaturberettigede personer må godkjenne selv. Megleren godkjenner ikke. Følg med via oppgavestatus. Ved status KREVER_MANUELL_INNSENDING må et skjemapunkt velges og sendes inn via manuell innsending. Krever at presjekken ga KREVER_EGENERKLARING.",
         "operationId": "hovedsjekkEgenerklaering",
         "parameters": [
           {
@@ -213,6 +415,202 @@
           },
           "502": {
             "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR), Folkeregisteret eller Enhetsregisteret er midlertidig utilgjengelig, eller ga et ufullstendig svar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konsesjon/api/v1/eiendomssalg/avklaring/{avklaringsId}/skjemapunkter": {
+      "get": {
+        "tags": [
+          "Megler - Konsesjonsavklaring"
+        ],
+        "summary": "Hent skjemapunkter for manuell innsending",
+        "description": "Henter skjemapunktene som kan velges ved manuell innsending for konsesjonsavklaringen, etter gjennomført hovedsjekk. Listen er tom for ferdigstilte skjemaer og skjemaer som krever søknad.",
+        "operationId": "hentSkjemapunkter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avklaringsId",
+            "description": "ID-en til konsesjonsavklaringen",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Skjemapunkter hentet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkjemapunktResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Feil input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ikke autentisert – bearer token mangler eller er ugyldig",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.QUERY eller KONSESJON.UPDATE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt - Hovedsjekken er ikke gjennomført",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig, eller ga et ufullstendig svar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/konsesjon/api/v1/eiendomssalg/avklaring/manuell-innsending": {
+      "post": {
+        "tags": [
+          "Megler - Konsesjonsavklaring"
+        ],
+        "summary": "Send inn valgte skjemapunkter",
+        "description": "Registrerer ett valgt skjemapunkt per konsesjonsavklaring fra hovedsjekken. Punktet må være blant skjemapunktene for avklaringen. Hele innsendingen lagres samlet. Egenerklæringen ferdigstilles med manuell oppfølging, eller får status TRENGER_SOEKNAD dersom SOEKNAD velges. Konsesjonsavklaringer som blir ferdigstilt sendes automatisk til godkjenning i Min Kommune, på samme måte som ved hovedsjekk.",
+        "operationId": "manuellInnsending",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/ManuellInnsendingRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Skjemapunkter sendt inn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManuellInnsendingResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Feil input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ikke autentisert – bearer token mangler eller er ugyldig",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang – kalleren er ikke en integrasjon med privilegiet KONSESJON.UPDATE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingen treff - Fant ikke konsesjonsavklaring som matchet den gitte id-en, eller konsesjonsavklaringen er opprettet av en annen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflikt - Hovedsjekken mangler, eller skjemaet kan ikke lenger sendes inn manuelt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Feil mot ekstern tjeneste - Landbruksdirektoratet (LDIR) er midlertidig utilgjengelig, eller ga et ufullstendig svar",
             "content": {
               "application/json": {
                 "schema": {
@@ -412,7 +810,7 @@
           "Megler - Konsesjonsavklaring"
         ],
         "summary": "Hent status for konsesjonsavklaring",
-        "description": "Returnerer hvor langt konsesjonsavklaringen har kommet. Brukes blant annet til å vente på at datainnhentingen etter opprettelse er ferdig (status er ikke lenger INNHENTER_DATA).",
+        "description": "Returnerer gjeldende status for konsesjonsavklaringen hos Landbruksdirektoratet, og om PDF kan hentes.",
         "operationId": "hentKonsesjonsavklaringStatus",
         "parameters": [
           {
@@ -432,7 +830,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KonsesjonsavklaringStatus"
+                  "$ref": "#/components/schemas/KonsesjonsavklaringStatusResponse"
                 }
               }
             }
@@ -507,7 +905,7 @@
           "bopliktForklaringResponse": {
             "type": "string",
             "enum": [
-              "NEDSATT_KONSESJONSGRENSE_DEKKER_IKKE_HELE_EIENDOMMEN",
+              "NEDSATT_KONSESJONSGRENSE_OMRAADE_DEKKER_DELER_AV_EIENDOMMEN",
               "HVIS_IKKE_ARVER_FRA_SLEKTSKAP",
               "HVIS_EIENDOM_UNDER_OPPFOERING_OG_I_OMRAADE_REGULERT_TIL_BOLIGFORMAAL",
               "HVIS_UBEBYGD_EIENDOM_I_OMRAADE_REGULERT_TIL_BOLIGFORMAAL",
@@ -522,49 +920,6 @@
           }
         }
       },
-      "EgenerklaeringPaakrevdOgBopliktResponse": {
-        "type": "object",
-        "properties": {
-          "egenerklaeringPaakrevd": {
-            "type": "string",
-            "description": "JA: egenerklæring må sendes inn for eiendommen. NEI: egenerklæring kreves ikke. IKKE_TILLATT: eiendommen er en seksjon, og egenerklæring kan ikke sendes inn for en enkelt seksjon. Den må i stedet sendes inn for hele grunneiendommen.",
-            "enum": [
-              "JA",
-              "NEI",
-              "IKKE_TILLATT"
-            ]
-          },
-          "boplikt": {
-            "$ref": "#/components/schemas/BopliktResponse"
-          },
-          "avklaringsId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "PresjekkRequest": {
-        "type": "object",
-        "properties": {
-          "manueltInnsendteEiendommer": {
-            "type": "array",
-            "description": "Eiendommer som er sendt inn manuelt og skal vurderes sammen med eiendommen i konsesjonsavklaringen.",
-            "items": {
-              "$ref": "#/components/schemas/Matrikkelnummer"
-            }
-          }
-        }
-      },
-      "PresjekkResponse": {
-        "type": "string",
-        "enum": [
-          "KREVER_IKKE_EGENERKLAERING",
-          "DEL_AV_STORRE_LANDBRUKSEIENDOM",
-          "KREVER_EGENERKLAERING",
-          "KREVER_MANUELL_VURDERING",
-          "EIENDOM_ER_SEKSJONERT"
-        ]
-      },
       "HovedsjekkResponse": {
         "type": "object",
         "properties": {
@@ -577,6 +932,13 @@
           },
           "innsendtSkjemaStatus": {
             "$ref": "#/components/schemas/InnsendtSkjemaStatus"
+          },
+          "kanHentePdf": {
+            "type": "boolean",
+            "description": "Angir om skjemaets status tillater uthenting av PDF."
+          },
+          "skjemaType": {
+            "$ref": "#/components/schemas/SkjemaType"
           }
         }
       },
@@ -601,6 +963,34 @@
           "navn": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "HovedsjekkErververId": {
+        "type": "object",
+        "description": "Erververen i hovedsjekken: nøyaktig ett av fødselsnummer (person) eller organisasjonsnummer (virksomhet), og navn.",
+        "required": [
+          "navn"
+        ],
+        "properties": {
+          "foedselsnummer": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 11,
+            "maxLength": 11,
+            "pattern": "^\\d{11}$"
+          },
+          "organisasjonsnummer": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 9,
+            "maxLength": 9,
+            "pattern": "^\\d{9}$"
+          },
+          "navn": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Erververens navn. Sendes videre til LDIR."
           }
         }
       },
@@ -646,7 +1036,7 @@
         ],
         "properties": {
           "erververId": {
-            "$ref": "#/components/schemas/ErververId"
+            "$ref": "#/components/schemas/HovedsjekkErververId"
           },
           "epost": {
             "type": "string",
@@ -752,16 +1142,10 @@
         "enum": [
           "FERDIGSTILT_AUTOMATISK_GODKJENT",
           "FERDIGSTILT_TRENGER_MANUELL_OPPFOELGING",
-          "MANUELL_UTFYLLING_LDIR_360_GROENT",
-          "MANUELL_UTFYLLING_BEBYGD_LDIR_356_ROEDT",
-          "MANUELL_UTFYLLING_UBEBYGD_LDIR_356_ROEDT",
+          "KREVER_MANUELL_INNSENDING",
           "AVVENTER_RELASJONSSJEKK_MED_ODEL",
           "AVVENTER_RELASJONSSJEKK_UTEN_ODEL",
-          "AVVENTER_BOPLIKTS_UNNTAK_LDIR_356_ROEDT",
-          "AVVENTER_BOPLIKTS_UNNTAK_LDIR_356_ROEDT_UTEN_SLEKTSKAP",
-          "TRENGER_BOPLIKT_AVKLARING",
-          "TRENGER_KONSESJONSFORHOLD_AVKLARING",
-          "TRENGER_MANUELL_UTFYLLING_GRUNNET_TEIGDATA",
+          "AVVENTER_BOPLIKT_AVKLARING",
           "TRENGER_SOEKNAD"
         ]
       },
@@ -803,17 +1187,13 @@
       "KonsesjonsavklaringStatus": {
         "type": "string",
         "enum": [
-          "OPPRETTET",
-          "INNHENTER_DATA",
-          "KLAR_FOR_BEKREFTELSE",
-          "FEIL_VED_INNHENTING",
-          "PASSERT_PRESJEKK",
-          "SENDT_TIL_HOVEDSJEKK",
-          "EIENDOM_IKKE_FUNNET",
-          "DEL_AV_STORRE_LANDBRUKSEIENDOM",
-          "KREVER_IKKE_EGENERKLAERING",
-          "KREVER_MANUELL_VURDERING",
-          "EIENDOM_ER_SEKSJONERT"
+          "KREVER_EGENERKLARING",
+          "KREVES_IKKE",
+          "EIENDOM_ER_SEKSJONERT",
+          "KREVER_MANUELL_INNSENDING",
+          "FERDIGSTILT_AUTOMATISK_GODKJENT",
+          "FERDIGSTILT_TRENGER_MANUELL_OPPFOELGING",
+          "TRENGER_SOEKNAD"
         ]
       },
       "OppgaveMottakerStatus": {
@@ -857,6 +1237,334 @@
           "AVVIST",
           "UTLOEPT"
         ]
+      },
+      "Skjemapunkt": {
+        "type": "string",
+        "description": "Punkt i egenerklæringsskjemaet som kan velges ved manuell innsending.",
+        "enum": [
+          "GROENT_PUNKT3",
+          "GROENT_PUNKT4",
+          "GROENT_PUNKT5",
+          "GROENT_PUNKT6",
+          "GROENT_PUNKT7_BOPLIKT",
+          "GROENT_PUNKT7_UTEN_BOPLIKT",
+          "GROENT_PUNKT8_BOPLIKT",
+          "GROENT_PUNKT8_UTEN_BOPLIKT",
+          "ROEDT_PUNKT3_A",
+          "ROEDT_PUNKT3_B",
+          "ROEDT_PUNKT3_C",
+          "ROEDT_PUNKT4",
+          "ROEDT_PUNKT5_A",
+          "ROEDT_PUNKT5_B",
+          "ROEDT_PUNKT6",
+          "ROEDT_PUNKT7",
+          "SOEKNAD"
+        ]
+      },
+      "SkjemaType": {
+        "type": "string",
+        "description": "Hvilket LDIR-skjema konsesjonsavklaringen gjelder.",
+        "enum": [
+          "LDIR356_ROEDT",
+          "LDIR359_BLAATT",
+          "LDIR360_GROENT"
+        ]
+      },
+      "Matrikkelenhetstype": {
+        "type": "string",
+        "description": "Matrikkelenhetstype registrert i Matrikkelen.",
+        "enum": [
+          "GRUNNEIENDOM",
+          "FESTEGRUNN",
+          "JORDSAMEIE",
+          "SEKSJON",
+          "ANLEGGSEIENDOM",
+          "ANNEN_MATRIKKELENHET"
+        ]
+      },
+      "PresjekkResultat": {
+        "type": "string",
+        "description": "KREVER_EGENERKLARING: egenerklæring må sendes inn, og hovedsjekk kan kjøres. KREVES_IKKE: ervervet er konsesjonsfritt uten egenerklæring. EIENDOM_ER_SEKSJONERT: eiendommen er en seksjon, og egenerklæring kan ikke sendes inn for en enkelt seksjon.",
+        "enum": [
+          "KREVER_EGENERKLARING",
+          "KREVES_IKKE",
+          "EIENDOM_ER_SEKSJONERT"
+        ]
+      },
+      "ArealInfo": {
+        "type": "object",
+        "properties": {
+          "arealPaaEiendommenKvm": {
+            "type": "number"
+          },
+          "arealFullOgOverflatedyrketJordKvm": {
+            "type": "number"
+          },
+          "arealProduktivSkogPaaEiendommenKvm": {
+            "type": "number"
+          }
+        }
+      },
+      "Adresse": {
+        "type": "object",
+        "properties": {
+          "adressenavn": {
+            "type": "string"
+          },
+          "husnummer": {
+            "type": "string"
+          },
+          "postnummer": {
+            "type": "string"
+          }
+        }
+      },
+      "KobletEiendom": {
+        "type": "object",
+        "required": [
+          "matrikkelnummer",
+          "arealInfo",
+          "kobledeEiendommer",
+          "kreverInnsendtEierandel"
+        ],
+        "properties": {
+          "matrikkelnummer": {
+            "$ref": "#/components/schemas/Matrikkelnummer"
+          },
+          "koblingsType": {
+            "type": "string",
+            "enum": [
+              "REALKOBLET",
+              "DEL_AV_STORRE_LANDBRUKSEIENDOM",
+              "MANUELT_INNSENDT"
+            ]
+          },
+          "matrikkelenhetstype": {
+            "$ref": "#/components/schemas/Matrikkelenhetstype"
+          },
+          "bebygd": {
+            "type": "boolean"
+          },
+          "arealInfo": {
+            "$ref": "#/components/schemas/ArealInfo"
+          },
+          "adresser": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Adresse"
+            }
+          },
+          "eierandel": {
+            "$ref": "#/components/schemas/Eierandel"
+          },
+          "kobledeEiendommer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KobletEiendom"
+            }
+          },
+          "kreverInnsendtEierandel": {
+            "type": "boolean",
+            "description": "Eierandel må oppgis for eiendommen ved hovedsjekk."
+          }
+        }
+      },
+      "Eiendomsdata": {
+        "type": "object",
+        "required": [
+          "arealInfo",
+          "kobledeEiendommer",
+          "kreverInnsendtEierandel"
+        ],
+        "properties": {
+          "matrikkelnummer": {
+            "$ref": "#/components/schemas/Matrikkelnummer"
+          },
+          "matrikkelenhetstype": {
+            "$ref": "#/components/schemas/Matrikkelenhetstype"
+          },
+          "bebygd": {
+            "type": "boolean"
+          },
+          "arealInfo": {
+            "$ref": "#/components/schemas/ArealInfo"
+          },
+          "adresser": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Adresse"
+            }
+          },
+          "kobledeEiendommer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KobletEiendom"
+            }
+          },
+          "kreverInnsendtEierandel": {
+            "type": "boolean",
+            "description": "Eierandel må alltid oppgis for hovedeiendommen ved hovedsjekk."
+          }
+        }
+      },
+      "Skjemadata": {
+        "type": "object",
+        "properties": {
+          "eiendomsdata": {
+            "$ref": "#/components/schemas/Eiendomsdata"
+          },
+          "totalArealKvm": {
+            "type": "number"
+          },
+          "totalArealDyrketJordKvm": {
+            "type": "number"
+          },
+          "totalArealProduktivSkogKvm": {
+            "type": "number"
+          },
+          "totalBebygd": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StartRequest": {
+        "type": "object",
+        "required": [
+          "hovedeiendom"
+        ],
+        "properties": {
+          "hovedeiendom": {
+            "$ref": "#/components/schemas/Matrikkelnummer"
+          },
+          "tilleggseiendommer": {
+            "type": "array",
+            "description": "Valgfrie tilleggseiendommer som tas med som manuelt innsendte eiendommer før presjekk.",
+            "items": {
+              "$ref": "#/components/schemas/Matrikkelnummer"
+            }
+          }
+        }
+      },
+      "PresjekkResponse": {
+        "type": "object",
+        "required": [
+          "avklaringsId",
+          "presjekkResultat",
+          "skjemaType",
+          "boplikt",
+          "skjemadata"
+        ],
+        "properties": {
+          "avklaringsId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID-en til konsesjonsavklaringen. Brukes i alle videre kall."
+          },
+          "presjekkResultat": {
+            "$ref": "#/components/schemas/PresjekkResultat"
+          },
+          "skjemaType": {
+            "$ref": "#/components/schemas/SkjemaType"
+          },
+          "boplikt": {
+            "$ref": "#/components/schemas/BopliktResponse"
+          },
+          "skjemadata": {
+            "$ref": "#/components/schemas/Skjemadata"
+          }
+        }
+      },
+      "ManueltInnsendteEiendommerRequest": {
+        "type": "object",
+        "required": [
+          "eiendommer"
+        ],
+        "properties": {
+          "eiendommer": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Eiendommene som skal legges til eller fjernes.",
+            "items": {
+              "$ref": "#/components/schemas/Matrikkelnummer"
+            }
+          }
+        }
+      },
+      "KonsesjonsavklaringStatusResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "kanHentePdf"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/KonsesjonsavklaringStatus"
+          },
+          "kanHentePdf": {
+            "type": "boolean",
+            "description": "Angir om PDF av egenerklæringen kan hentes."
+          },
+          "skjemaType": {
+            "$ref": "#/components/schemas/SkjemaType"
+          }
+        }
+      },
+      "SkjemapunktResponse": {
+        "type": "object",
+        "required": [
+          "punkt",
+          "kreverRelasjonsinformasjon"
+        ],
+        "properties": {
+          "punkt": {
+            "$ref": "#/components/schemas/Skjemapunkt"
+          },
+          "kreverRelasjonsinformasjon": {
+            "type": "boolean",
+            "description": "Når verdien er true, må relasjonstype oppgis ved manuell innsending."
+          }
+        }
+      },
+      "ManuellInnsendingRequest": {
+        "type": "object",
+        "required": [
+          "avklaringsId",
+          "punkt"
+        ],
+        "properties": {
+          "avklaringsId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID-en til konsesjonsavklaringen fra hovedsjekken."
+          },
+          "punkt": {
+            "$ref": "#/components/schemas/Skjemapunkt"
+          },
+          "relasjonstype": {
+            "type": "string",
+            "description": "Relasjonen erververen har til dagens eier, som fritekst (f.eks. Datter). Påkrevd for punkter der kreverRelasjonsinformasjon er true, og ignoreres ellers."
+          }
+        }
+      },
+      "ManuellInnsendingResponse": {
+        "type": "object",
+        "required": [
+          "avklaringsId",
+          "status",
+          "kanHentePdf"
+        ],
+        "properties": {
+          "avklaringsId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InnsendtSkjemaStatus"
+          },
+          "kanHentePdf": {
+            "type": "boolean"
+          }
+        }
       },
       "ErrorMessage": {
         "type": "object",
