@@ -1,11 +1,20 @@
-openapi: 3.0.3
+openapi: "3.0.3"
 info:
-  title: Nav's hjelpemiddel-api
-  description: Et REST-api for utveksling av data mellom kommune og stat (Nav) på hjelpemiddelområdet.
+  title: "Nav's hjelpemiddel-api"
+  description: |
+    Et REST-api for utveksling av data mellom kommune og stat (Nav) på hjelpemiddelområdet.
+
+    **Tilgang gjennom KS Fiks**
+
+    Kommunene kaller ikke API-et direkte. Alle kall går gjennom KS Fiks, en proxy som KS Digital drifter på vegne av kommunene. KS Fiks sjekker at kommunen har signert avtalen med Nav, og sender forespørselen videre med Maskinporten-token og headeren `X-KOMMUNENR` satt til kommunen som spør. Kommunen eller leverandøren setter ikke `X-KOMMUNENR` selv.
+
+    **Proxy-sti**
+
+    Legg Nav-stien til etter `/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest`. `paaVegneAvFiksOrg` er Fiks-organisasjonen som kaller API-et, og `kommunenummer` er kommunenummeret KS Fiks sender videre som `X-KOMMUNENR`. Klienten skal ikke sende `X-KOMMUNENR` selv.
+  version: "3.0.0"
   license:
-    name: MIT
-    url: https://opensource.org/licenses/MIT
-  version: 3.0.0
+    name: "MIT"
+    url: "https://github.com/navikt/hm-kommune-api/blob/main/LICENSE"
 servers:
   - url: https://api.fiks.ks.no
     description: KS Fiks API host
@@ -14,397 +23,2114 @@ servers:
     description: KS Fiks TEST API host
     variables: {}
 paths:
-  /nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/grunndata/produkter:
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/grunndata/produkter":
     post:
-      summary: getHjelpemiddelGrunndata
-      operationId: getHjelpemiddelGrunndata
       tags:
         - Grunndata
-      description: Hent grunndata for de ulike hjelpemidlene
+      summary: "Hent produkter fra Navs hjelpemiddeldatabase som er endret i en periode"
+      description: |
+        Henter produkter fra Navs hjelpemiddeldatabase, med leverandør, ISO-klassifisering, tekniske data, bilder og dokumenter og aktive avtaler med Nav. Produktdataene er de samme for alle kommuner.
+
+        Alle filtre er query-parametere. Innhold i forespørselen blir ignorert.
+
+        **Hvilke produkter er med**
+
+        - produkter der `updated` er fra og med `since` og før `before`
+        - uten `since` får du produkter endret fra og med midnatt i går
+        - aktive og inaktive produkter (`status`). Produkter som slettes fra hjelpemiddeldatabasen, forsvinner fra svaret uten å bli rapportert. For å oppdage slettinger må du hente alle produkter på nytt, for eksempel med `since=2000-01-01`, og sammenligne.
+
+        **Rekkefølge og paginering**
+
+        Produktene er sortert etter `updated`, nyeste først. Svaret har maks `limit` produkter. Når `hasMore` er `true`, finnes det flere: send `updated` fra det siste produktet i `results` som `before` i neste kall, og behold `since`. Gjenta til `hasMore` er `false`.
+
+        Hvis flere produkter har nøyaktig samme `updated` som det siste produktet på en side, kan noen av dem mangle på neste side. Kjør hentingen jevnlig med overlappende `since`, og bruk `id` til å oppdatere produkter du allerede har.
+
+        **Tidspunkter**
+
+        `since`, `before`, `created`, `updated` og `expired` er lokal norsk tid (Europe/Oslo) uten tidssone. Ved overgangen til vintertid går klokka én time tilbake, og `updated` for produkter som endres i den timen, kan være eldre enn for produkter som ble endret like før. La `since` overlappe forrige henting med minst én time for å ikke gå glipp av dem.
+
+        **Felt uten verdi**
+
+        Felt uten verdi er utelatt fra svaret. Behandle `null` på samme måte. Lister (`data`, `media` og `agreements`) er alltid med, men kan være tomme. Nye felt og nye enum-verdier kan komme uten ny API-versjon. Klienten må tåle ukjente felt og verdier.
+
+        **Bilder og dokumenter**
+
+        `media.uri` er en sti når `source` er `HMDB` eller `REGISTER`. Lag full adresse slik:
+        - bilder i 400 eller 1600 piksler bredde: `https://finnhjelpemiddel.nav.no/imageproxy/400d/{uri}` eller `.../imageproxy/1600d/{uri}`
+        - originalfilen, for eksempel PDF: `https://finnhjelpemiddel.nav.no/imageproxy/file/{uri}`
+
+        **Feil**
+
+        Alle feil unntatt manglende eller ugyldig token har innhold av typen `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
+      operationId: getHjelpemiddelGrunndata
       security:
-        - BearerAuth: []
+        - BearerAuth: [ ]
       parameters:
-        - in: path
-          name: paaVegneAvFiksOrg
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - in: path
-          name: kommunenummer
-          required: true
-          schema:
-            type: string
-            minLength: 4
-            maxLength: 4
-            pattern: ^\d{4}$
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
         - in: query
-          name: since
-          schema:
-            type: string
-            format: yyyy-MM-ddThh:mm:ss
+          name: "since"
           required: false
-          description: Hent alle hjelpemidler som har endret seg siden tidsstempelet og til nå. (unix timestamp i sekunder siden epoch)
-          example: '2021-01-01T00:00:00'
-        - in: query
-          name: before
+          description: "Hent produkter med `updated` fra og med dette tidspunktet. Dato (`yyyy-MM-dd`, gir midnatt) eller tidspunkt (`yyyy-MM-ddTHH:mm:ss` med valgfrie brøkdeler av sekunder). Standard er midnatt i går."
           schema:
             type: string
-            format: yyyy-MM-ddThh:mm:ss
-          required: false
-          description: Hent alle hjelpemidler som har endret seg før tidsstempelet. (unix timestamp i sekunder før epoch)
-          example: '2025-08-01T00:00:00'
+            pattern: '^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?)?$'
+          example: "2026-10-01"
         - in: query
-          name: limit
+          name: "before"
+          required: false
+          description: "Hent produkter med `updated` før dette tidspunktet. Samme format som `since`. Brukes til paginering, se beskrivelsen over."
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?)?$'
+          example: "2026-10-11T14:03:27.512345"
+        - in: query
+          name: "limit"
+          required: false
+          description: "Maks antall produkter i svaret."
           schema:
             type: integer
-          required: false
-          description: Limit for antall resultater som skal hentes.
-        - in: header
-          name: X-Correlation-ID
-          schema:
-            type: string
-          required: false
-          description: Unik id som kan brukes til å korrelere logger på tvers av systemer
+            minimum: 1
+            maximum: 1000
+            default: 1000
+          example: 500
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
       responses:
-        '200':
-          description: Ok
+        "200":
+          description: "Produktene, sortert etter `updated` med nyeste først. `results` kan være tom."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                      format: uuid
-                    identifier:
-                      type: string
-                      format: uuid
-                    hmsArtNr:
-                      type: string
-                    articleName:
-                      type: string
-                    title:
-                      type: string
-                    status:
-                      type: string
-                    isoCategory:
-                      type: string
-                    isoCategoryTitle:
-                      type: string
-                    isoCategoryText:
-                      type: string
-                    isoCategoryTextShort:
-                      type: string
-                    seriesId:
-                      type: string
-                      format: uuid
-                    supplierRef:
-                      type: string
-                    hasAgreement:
-                      type: boolean
-                    isDelete:
-                      type: boolean
-                    created:
-                      type: string
-                      format: date-time
-                    updated:
-                      type: string
-                      format: date-time
-                    expired:
-                      type: string
-                      format: date-time
-                    attributes:
-                      type: object
-                      properties:
-                        text:
-                          type: string
-                    supplier:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                          format: uuid
-                        identifier:
-                          type: string
-                        name:
-                          type: string
-                    agreements:
-                      type: array
-                      items:
-                        type: object
-                        properties:
-                          id:
-                            type: string
-                            format: uuid
-                          identifier:
-                            type: string
-                            format: uuid
-                          label:
-                            type: string
-                          title:
-                            type: string
-                          postId:
-                            type: string
-                            format: uuid
-                          postIdentifier:
-                            type: string
-                            format: uuid
-                          postNr:
-                            type: integer
-                          postTitle:
-                            type: string
-                          rank:
-                            type: integer
-                          expired:
-                            type: string
-                            format: date-time
-                    media:
-                      type: array
-                      items:
-                        type: object
-                    data:
-                      type: array
-                      items:
-                        type: object
-        '400':
-          description: Bad Request
-  /nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/kvitteringer:
+                $ref: "#/components/schemas/ProduktSide"
+        "400":
+          description: |
+            Ugyldig forespørsel. `detail` forklarer hva som er feil. Mulige årsaker:
+            - `X-KOMMUNENR` mangler eller har ikke fire siffer
+            - ukjent query-parameter
+            - `X-Correlation-ID` har ugyldig format
+            - `since` eller `before` er ikke en gyldig dato eller et gyldig tidspunkt
+            - `limit` er ikke et heltall fra 1 til 1000
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "limit må være et heltall fra 1 til 1000"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/kvitteringer":
     get:
-      summary: getHjelpemiddelKvitteringer
+      tags:
+        - Kvitteringer
+      summary: "Hent kvitteringer for behovsmeldinger fra de siste 7 dagene"
+      description: |
+        Henter kvitteringer for digitale behovsmeldinger (søknader, bestillinger og bytter) som er sendt inn til Nav de siste 7 dagene.
+
+        **Hvilke kvitteringer er med**
+
+        En kvittering er med når alle disse er oppfylt:
+        - behovsmeldingen ble sendt inn digitalt for under 7 dager siden
+        - innsenderen er kommunalt ansatt og jobber i kommunen som spør (`X-KOMMUNENR`)
+        - personen behovsmeldingen gjelder, bor i samme kommune
+        - personen har ikke reservert seg mot at Nav deler opplysninger med kommunen
+        - Nav har ikke markert behovsmeldingen som feilregistrert
+
+        Nav kan markere en behovsmelding som feilregistrert etter at du har hentet kvitteringen. Da er den ikke lenger med i svaret, og API-et varsler ikke om endringen.
+
+        **Rekkefølge og paginering**
+
+        Kvitteringene er sortert etter `opprettet`, eldste først. Svaret er ikke paginert. For å hente bare nye kvitteringer, send `behovsmeldingId` til den siste kvitteringen du har fått, som `nyereEnn`.
+
+        **Felt uten verdi**
+
+        Felt uten verdi er som regel utelatt fra svaret, men kan også ha verdien `null`. Behandle de to tilfellene likt. Nye felt og nye enum-verdier kan komme uten ny API-versjon. Klienten må tåle ukjente felt og verdier.
+
+        **Feil**
+
+        Alle feil unntatt manglende eller ugyldig token har innhold av typen `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
       operationId: getHjelpemiddelKvitteringer
-      tags:
-        - Kvitteringer
-      description: Hent kvitteringer fra de siste 7 dagene
       security:
-        - BearerAuth: []
+        - BearerAuth: [ ]
       parameters:
-        - in: path
-          name: paaVegneAvFiksOrg
-          required: true
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
+        - in: query
+          name: "nyereEnn"
+          required: false
+          description: "Hent bare kvitteringer opprettet etter kvitteringen med denne `behovsmeldingId`. Er kvitteringen eldre enn 7 dager, får du alle kvitteringene fra de siste 7 dagene. Ukjent id gir tom liste."
           schema:
             type: string
             format: uuid
-        - in: path
-          name: kommunenummer
-          required: true
-          schema:
-            type: string
-            minLength: 4
-            maxLength: 4
-            pattern: ^\d{4}$
-        - in: query
-          name: nyereEnn
-          schema:
-            type: string
-          required: false
-          description: Hent alle kvitteringer fra de siste 7 dagene som er nyere enn kvitteringen med oppgitt behovsmeldingId (uuid)
-        - in: query
-          name: nyereEnnTidsstempel
-          schema:
-            type: integer
-            format: int64
-          required: false
-          description: Hent alle kvitteringer fra de siste 7 dagene som er nyere enn oppgitt tidsstempel (unix timestamp i sekunder siden epoch)
-          example: '1765552895'
-        - in: header
-          name: X-Correlation-ID
-          schema:
-            type: string
-          required: false
-          description: Unik id som kan brukes til å korrelere logger på tvers av systemer
+          example: "3752ca85-975a-48c9-93c1-01785e4230c3"
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
       responses:
-        '200':
-          description: Ok
+        "200":
+          description: "Kvitteringene, sortert etter `opprettet` med eldste først. Kan være tom."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    behovsmeldingId:
-                      type: string
-                      format: uuid
-                    fnrBruker:
-                      type: string
-                    fnrInnsender:
-                      type: string
-                    navnBruker:
-                      type: string
-                    behovsmeldingGjelder:
-                      type: string
-                    opprettet:
-                      type: string
-                      format: date-time
-                    behovsmelding:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                          format: uuid
-                        type:
-                          type: string
-                        prioritet:
-                          type: string
-                        hjmBrukersFnr:
-                          type: string
-                        innsendingsdato:
-                          type: string
-                          format: date
-                        innsendingstidspunkt:
-                          type: string
-                          format: date-time
-                        skjemaversjon:
-                          type: integer
-                        vedlegg:
-                          type: array
-                          items:
-                            type: object
-                        bruker:
-                          type: object
-                        brukersituasjon:
-                          type: object
-                        hjelpemidler:
-                          type: object
-                        levering:
-                          type: object
-  /nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/kvitteringer/{behovsmeldingId}/pdf:
+                  $ref: "#/components/schemas/Kvittering"
+        "400":
+          description: |
+            Ugyldig forespørsel. `detail` forklarer hva som er feil. Mulige årsaker:
+            - `X-KOMMUNENR` mangler eller har ikke fire siffer
+            - `X-Correlation-ID` har ugyldig format
+            - `nyereEnn` er ikke en UUID
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "nyereEnn må være en UUID"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/kvitteringer/{behovsmeldingId}/pdf":
     get:
-      summary: getHjelpemiddelKvitteringPdf
-      operationId: getHjelpemiddelKvitteringPdf
       tags:
         - Kvitteringer
-      description: Hent enkelt kvittering fra de siste 7 dagene i PDF-form med dens behovsmeldingId
+      summary: "Hent én kvittering som PDF"
+      description: |
+        Henter kvitteringen for én behovsmelding som PDF. Det er den samme PDF-en som innsenderen fikk da behovsmeldingen ble sendt inn.
+
+        Samme regler som for `GET /v3/kvitteringer` avgjør om kommunen får hente kvitteringen: den må være under 7 dager gammel, sendt inn av en kommunalt ansatt i kommunen, og gjelde en person som bor i kommunen. Hvis ikke svarer API-et `404`, også når behovsmeldingen finnes.
+
+        **Feil**
+
+        Alle feil unntatt manglende eller ugyldig token har innhold av typen `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
+      operationId: getHjelpemiddelKvitteringPdf
       security:
-        - BearerAuth: []
+        - BearerAuth: [ ]
       parameters:
-        - name: behovsmeldingId
-          in: path
-          schema:
-            type: string
-          required: true
-          description: Hent enkelt kvittering fra de siste 7 dagene som har denne behovsmeldingId'en
         - in: path
-          name: paaVegneAvFiksOrg
+          name: "behovsmeldingId"
           required: true
+          description: "`behovsmeldingId` fra `GET /v3/kvitteringer`."
           schema:
             type: string
             format: uuid
-        - in: path
-          name: kommunenummer
-          required: true
-          schema:
-            type: string
-            minLength: 4
-            maxLength: 4
-            pattern: ^\d{4}$
-        - in: header
-          name: X-Correlation-ID
-          schema:
-            type: string
-          required: false
-          description: Unik id som kan brukes til å korrelere logger på tvers av systemer
+          example: "3752ca85-975a-48c9-93c1-01785e4230c3"
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
       responses:
-        '200':
-          description: Ok
+        "200":
+          description: "Kvitteringen som PDF."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
           content:
             application/pdf:
               schema:
                 type: string
                 format: binary
-  /nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/logistikk:
+        "400":
+          description: |
+            Ugyldig forespørsel. `detail` forklarer hva som er feil. Mulige årsaker:
+            - `X-KOMMUNENR` mangler eller har ikke fire siffer
+            - `X-Correlation-ID` har ugyldig format
+            - `behovsmeldingId` er ikke en UUID
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "Ugyldig behovsmeldingId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "Kvitteringen finnes ikke, er eldre enn 7 dager, eller kommunen har ikke tilgang til den. API-et skiller ikke mellom disse tilfellene."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Not Found"
+                status: 404
+                detail: "Kvittering ikke funnet"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/logistikk":
     get:
-      operationId: getHjelpemiddelLogistikk
-      summary: getHjelpemiddelLogistikk
       tags:
         - Logistikk
-      description: Hent ordrelinjer for en gitt kommune
+      summary: "Hent ordrelinjer som Nav har sendt til kommunen de siste 14 dagene"
+      description: |
+        Henter ordrelinjer for hjelpemidler, tilbehør og deler som Navs hjelpemiddelsentral har sendt til kommunens hjelpemiddellager. Bruk dem til å se hva som er på vei, og hvem det skal til.
+
+        **Hvilke ordrelinjer er med**
+
+        - ordrelinjer som er sendt til en av kommunens registrerte leveringsadresser (se `sendtTilAdresse`)
+        - `skipningsdato` er de siste 14 dagene, eller fra og med `fraOgMedDato`
+        - personen ordrelinjen gjelder, har ikke reservert seg mot at Nav deler opplysninger med kommunen
+        - artikkelen er ikke en av artiklene Nav har vurdert at ikke skal deles med kommunen
+
+        Svaret kan derfor mangle ordrelinjer for hjelpemidler som kommunen likevel mottar.
+
+        En ordrelinje endres ikke etter at den er kommet med i svaret.
+
+        **Rekkefølge og henting av nye ordrelinjer**
+
+        Ordrelinjene er sortert etter `skipningsdato`, nyeste først. Svaret er ikke paginert.
+        For å hente bare nye ordrelinjer, send datoen for forrige kall som `fraOgMedDato`. Ordrelinjer fra den datoen kommer med på nytt, så bruk `id` til å hoppe over dem du allerede har.
+
+        **Feil**
+
+        Alle feil unntatt manglende eller ugyldig token har innhold av typen `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
+      operationId: getHjelpemiddelLogistikk
       security:
-        - BearerAuth: []
+        - BearerAuth: [ ]
       parameters:
-        - in: path
-          name: paaVegneAvFiksOrg
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - in: path
-          name: kommunenummer
-          required: true
-          schema:
-            type: string
-            minLength: 4
-            maxLength: 4
-            pattern: ^\d{4}$
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
         - in: query
-          name: nyereEnnTidsstempel
-          schema:
-            type: integer
-            format: int64
+          name: "fraOgMedDato"
           required: false
-          description: Hent alle ordrelinjer fra tidsstempelet og til nå. Maks 14 dager tilbake i tid (unix timestamp i sekunder siden epoch)
-          example: '1765552895'
+          description: "Hent bare ordrelinjer med `skipningsdato` fra og med denne datoen. Kan ikke være mer enn 14 dager tilbake i tid. Uten parameteren får du de siste 14 dagene."
+          schema:
+            type: string
+            format: date
+          example: "2026-10-12"
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
       responses:
-        '200':
-          description: Ok
+        "200":
+          description: "Ordrelinjene, sortert etter `skipningsdato` med nyeste først. Kan være tom."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                    fnrBruker:
-                      type: string
-                    sendtTilAdresse:
-                      type: string
-                    skipningsdato:
-                      type: string
-                      format: local-date
-                    ordrenr:
-                      type: integer
-                    ordrelinje:
-                      type: integer
-                    delordrelinje:
-                      type: integer
-                    artikkelnr:
-                      type: string
-                    hjelpemiddeltype:
-                      type: string
-                    artikkelbeskrivelse:
-                      type: string
-                    skipningsinstrukser:
-                      type: string
-                      nullable: true
-                    produktgruppeNr:
-                      type: string
-                    produktgruppe:
-                      type: string
-                    antall:
-                      type: number
-                      format: double
-                    enhet:
-                      type: string
-                    brukerNummer:
-                      type: string
-                      nullable: true
-                    soknadId:
-                      type: string
-                      format: uuid
-                      nullable: true
-                    serieNummer:
-                      type: array
-                      items:
-                        type: string
-                      nullable: true
+                  $ref: "#/components/schemas/Ordrelinje"
+        "400":
+          description: |
+            Ugyldig forespørsel. `detail` forklarer hva som er feil. Mulige årsaker:
+            - `X-KOMMUNENR` mangler eller har ikke fire siffer
+            - `X-Correlation-ID` har ugyldig format
+            - `fraOgMedDato` er ikke en gyldig dato på formatet `yyyy-MM-dd`
+            - `fraOgMedDato` er mer enn 14 dager tilbake i tid
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "Kan ikke hente data som er eldre enn 14 dager"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Kommunen er ikke satt opp for logistikkdata. Kontakt Nav."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Forbidden"
+                status: 403
+                detail: "Kommunen er ikke satt opp for logistikkdata. Kontakt Nav."
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/utlansoversikt":
+    post:
+      tags:
+        - Utlånsoversikt
+      summary: "Hent hjelpemidler en person har på utlån fra Nav"
+      description: |
+        Henter hjelpemidlene en person har på utlån fra Nav, filtrert etter hva kommunen trenger for behovet den melder.
+
+        **Filtrering**
+
+        - Svaret inneholder bare utlån i isokategorier som er forhåndsgodkjent for kommunal tilgang. Utlån i andre kategorier blir aldri med.
+        - I enkelte forhåndsgodkjente kategorier vurderer Nav hver artikkel for seg. Der vises bare artikler som Nav har godkjent for deling.
+        - For tjenstlige behov som krever isokategorier (se `TjenstligBehov`), må `isokategorier` ha minst ett prefiks. Svaret inneholder da bare utlån der `isokategori` starter med et av prefiksene. Et prefiks som ikke hører til en forhåndsgodkjent kategori, blir ignorert uten feilmelding.
+        - For andre tjenstlige behov blir `isokategorier` ignorert.
+
+        **Tom liste**
+
+        Svaret er `200` med tom `utlån` hvis personen ikke har utlån, eller ingen utlån passer filteret. API-et skiller ikke mellom disse tilfellene.
+
+        **Tilgang**
+
+        Nav slår opp personen i Folkeregisteret ved hver forespørsel. Kommunen får bare utlånsoversikten når personens bostedsadresse er i kommunen i `X-KOMMUNENR`. For en person som er død, gjelder bostedsadressen personen hadde da dødsfallet ble registrert. Er personen død, får kommunen bare oversikten for det tjenstlige behovet `INNLEVERING_OG_ELLER_DEMONTERING`. Har personen reservert seg mot at Nav deler opplysninger med kommunen, svarer API-et `403`.
+
+        **Mellomlagring**
+
+        Nav mellomlagrer hele utlånsoversikten for en person ut dagen. Endringer i løpet av dagen vises derfor tidligst neste dag. `cacheDato` viser når oversikten ble hentet.
+
+        **Feil**
+
+        Alle feil unntatt manglende eller ugyldig token har innhold av typen `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)).
+      operationId: getHjelpemiddelUtlansoversikt
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
+        - in: header
+          name: "X-Correlation-ID"
+          required: true
+          description: "Unik id for forespørselen. Brukes til å finne igjen forespørselen i logger på tvers av systemer, og returneres i svaret. Påkrevd for dette endepunktet."
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9._:-]{1,128}$"
+          example: "3f1c8a52-7d4e-4b8a-9a63-0c2f5d1e9b7a"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UtlansoversiktRequest"
+            examples:
+              medIsokategorier:
+                summary: "Tjenstlig behov som krever isokategorier"
+                value:
+                  fnr: "26848497710"
+                  tjenstligBehov: "MELDE_BEHOV_OM_KUN_TILBEHØR"
+                  isokategorier: ["1222", "180309"]
+              utenIsokategorier:
+                summary: "Tjenstlig behov uten krav om isokategorier"
+                value:
+                  fnr: "26848497710"
+                  tjenstligBehov: "INNLEVERING_OG_ELLER_DEMONTERING"
+      responses:
+        "200":
+          description: "Utlånsoversikten, filtrert etter tjenstlig behov og isokategorier. Kan ha tom `utlån`."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Utlansoversikt"
+        "400":
+          description: |
+            Ugyldig forespørsel. `detail` forklarer hva som er feil. Mulige årsaker:
+            - `X-KOMMUNENR` mangler eller har ikke fire siffer
+            - `X-Correlation-ID` mangler eller har ugyldig format
+            - innholdet er ikke gyldig JSON, mangler `fnr` eller `tjenstligBehov`, har ukjent `tjenstligBehov` eller feil datatype
+            - `fnr` er ikke et gyldig fødselsnummer eller D-nummer
+            - et element i `isokategorier` har ikke 4 til 6 siffer
+            - det tjenstlige behovet krever `isokategorier`, men listen mangler eller er tom
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                detail: "Tjenstlig behov MELDE_BEHOV_OM_KUN_TILBEHØR krever at isokategorier er spesifisert"
+        "401":
+          description: |
+            Ikke autentisert eller ikke autorisert.
+            - Token mangler, er utløpt eller ugyldig: tomt svar med `WWW-Authenticate`-header.
+            - Token mangler scopet `nav:hjelpemiddelbehov:fiks`, eller kommunen har ikke fått tilgang ennå: `application/problem+json`. I produksjon har svaret ikke `detail`.
+          headers:
+            WWW-Authenticate:
+              description: "Settes bare når token mangler eller er ugyldig."
+              schema:
+                type: string
+                example: 'Bearer realm="Ktor Server"'
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Unauthorized"
+                status: 401
+        "403":
+          description: |
+            Kommunen har ikke tilgang til personen. Mulige årsaker:
+            - Nav kan ikke bekrefte at personen bor i kommunen, også når fødselsnummeret ikke finnes i Folkeregisteret
+            - personen er død, og `tjenstligBehov` er noe annet enn `INNLEVERING_OG_ELLER_DEMONTERING`
+            - personen bor i kommunen, men har reservert seg mot at Nav deler opplysninger med kommunen
+
+            I produksjon har svaret ikke `detail`.
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Forbidden"
+                status: 403
+        "415":
+          description: "`Content-Type` mangler eller er ikke `application/json`."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Unsupported Media Type"
+                status: 415
+                detail: "Content-Type må være application/json"
+        "500":
+          description: "Uventet feil, for eksempel at Navs fagsystem ikke svarer. Prøv igjen senere, og oppgi `X-Correlation-ID` hvis du kontakter Nav."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "about:blank"
+                title: "Internal Server Error"
+                status: 500
+
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/utlansoversikt/isokategorier":
+    get:
+      tags:
+        - Utlånsoversikt
+      summary: "Hent isokategoriene utlånsoversikten deler"
+      description: |
+        Lister isokategoriene som er forhåndsgodkjent for kommunal tilgang, sortert på `isokategori`. Bruk listen til å velge prefikser i `isokategorier` når du henter utlånsoversikten.
+
+        Noen kategorier vurderes per artikkel. Der viser `ekskluderteArtikler` artiklene Nav ikke deler. Utlån av disse artiklene blir aldri med i utlånsoversikten. For andre kategorier er listen tom.
+
+        Listen endres bare når Nav endrer delingsreglene.
+      operationId: getHjelpemiddelDelteIsokategorier
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
+      responses:
+        "200":
+          description: "Isokategoriene utlånsoversikten deler."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DelteIsokategorier"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  "/nav-hjelpemiddel/api/{paaVegneAvFiksOrg}/kommune/{kommunenummer}/rest/v3/utlansoversikt/tjenstlige-behov":
+    get:
+      tags:
+        - Utlånsoversikt
+      summary: "Hent de tjenstlige behovene utlånsoversikten støtter"
+      description: |
+        Lister de tjenstlige behovene du kan bruke i `tjenstligBehov` når du henter utlånsoversikten, og om de krever `isokategorier`.
+      operationId: getHjelpemiddelTjenstligeBehov
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - $ref: "#/components/parameters/PaaVegneAvFiksOrg"
+        - $ref: "#/components/parameters/Kommunenummer"
+        - $ref: "#/components/parameters/XCorrelationIdValgfri"
+      responses:
+        "200":
+          description: "De tjenstlige behovene, i fast rekkefølge."
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TjenstligeBehov"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 components:
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
-      description: Krever Fiks integrasjons innlogging med maskinporten token med scope ks:fiks
+      bearerFormat: JWT
+      description: "Fiks-integrasjonsautentisering for klienten mot KS Fiks. KS Fiks bruker et separat Maskinporten-token mot Nav med scopet `nav:hjelpemiddelbehov:fiks`."
+  headers:
+    XCorrelationId:
+      description: "Samme verdi som i forespørselen."
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9._:-]{1,128}$"
+  parameters:
+    XCorrelationIdValgfri:
+      in: header
+      name: "X-Correlation-ID"
+      required: false
+      description: "Unik id for forespørselen. Brukes til å finne igjen forespørselen i logger på tvers av systemer, og returneres i svaret. Genereres hvis den mangler."
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9._:-]{1,128}$"
+      example: "3f1c8a52-7d4e-4b8a-9a63-0c2f5d1e9b7a"
+    PaaVegneAvFiksOrg:
+      in: path
+      name: "paaVegneAvFiksOrg"
+      required: true
+      description: "Fiks-organisasjonen som kaller Nav Hjelpemiddel API-et."
+      schema:
+        type: string
+        format: uuid
+    Kommunenummer:
+      in: path
+      name: "kommunenummer"
+      required: true
+      description: "Firesifret kommunenummer. KS Fiks sender verdien videre som `X-KOMMUNENR`."
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 4
+        pattern: '^\d{4}$'
+  responses:
+    Unauthorized:
+      description: |
+        Ikke autentisert eller ikke autorisert.
+        - Token mangler, er utløpt eller ugyldig: tomt svar med `WWW-Authenticate`-header.
+        - Token mangler scopet `nav:hjelpemiddelbehov:fiks`, eller kommunen har ikke fått tilgang ennå: `application/problem+json`. I produksjon har svaret ikke `detail`.
+      headers:
+        WWW-Authenticate:
+          description: "Settes bare når token mangler eller er ugyldig."
+          schema:
+            type: string
+        X-Correlation-ID:
+          $ref: "#/components/headers/XCorrelationId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: "about:blank"
+            title: "Unauthorized"
+            status: 401
+    InternalServerError:
+      description: "Uventet feil, for eksempel at et av Navs fagsystemer ikke svarer. Prøv igjen senere, og oppgi `X-Correlation-ID` hvis du kontakter Nav."
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/XCorrelationId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+          example:
+            type: "about:blank"
+            title: "Internal Server Error"
+            status: 500
+  schemas:
+    ProblemDetails:
+      type: object
+      description: "Feilsvar etter RFC 9457 (Problem Details for HTTP APIs)."
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          description: "Alltid `about:blank`. Bruk `status` for å skille mellom feil."
+          example: "about:blank"
+        title:
+          type: string
+          description: "Standardteksten for HTTP-statuskoden."
+          example: "Bad Request"
+        status:
+          type: integer
+          format: int32
+          description: "HTTP-statuskoden."
+          example: 400
+        detail:
+          type: string
+          description: "Forklaring på norsk. Kan mangle, og mangler alltid for 401 og 403 i produksjon. Teksten kan endres, så ikke bygg logikk på den."
+          example: "Ugyldig isokategori \"12\", må være 4 til 6 siffer"
+    Kvittering:
+      type: object
+      description: "Kvittering for én digital behovsmelding."
+      required:
+        - behovsmeldingId
+        - fnrBruker
+        - navnBruker
+        - opprettet
+        - behovsmelding
+      properties:
+        behovsmeldingId:
+          type: string
+          format: uuid
+          description: "Id til behovsmeldingen. Unik og stabil. Brukes i `nyereEnn` og for å hente PDF."
+          example: "3752ca85-975a-48c9-93c1-01785e4230c3"
+        fnrBruker:
+          $ref: "#/components/schemas/Fodselsnummer"
+        navnBruker:
+          type: string
+          description: "Fullt navn på personen behovsmeldingen gjelder."
+          example: "Ola Nordmann"
+        fnrInnsender:
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/Fodselsnummer"
+          nullable: true
+          description: "Fødselsnummer eller D-nummer til den som sendte inn behovsmeldingen."
+        behovsmeldingGjelder:
+          type: string
+          nullable: true
+          description: "Kort tittel på behovsmeldingen, for eksempel `Søknad om: rullator`."
+          example: "Søknad om: dusj-/toalettstol, rullator"
+        opprettet:
+          type: string
+          description: "Når Nav tok imot behovsmeldingen. Lokal norsk tid (Europe/Oslo) uten tidssone, format `yyyy-MM-ddTHH:mm:ss` med valgfrie brøkdeler av sekunder. Bestemmer rekkefølgen og brukes av `nyereEnn`."
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?$'
+          example: "2025-12-01T09:12:57.598488"
+        behovsmelding:
+          $ref: "#/components/schemas/Behovsmelding"
+    Fodselsnummer:
+      type: string
+      description: "Fødselsnummer eller D-nummer, 11 siffer."
+      pattern: '^\d{11}$'
+      minLength: 11
+      maxLength: 11
+      example: "26848497710"
+    Behovsmelding:
+      type: object
+      description: "Innholdet i behovsmeldingen slik innsenderen fylte den ut."
+      required:
+        - id
+        - type
+        - prioritet
+        - hjmBrukersFnr
+        - innsendingsdato
+        - skjemaversjon
+        - bruker
+        - brukersituasjon
+        - hjelpemidler
+        - levering
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Samme verdi som `behovsmeldingId`."
+        type:
+          type: string
+          description: |
+            | Verdi | Beskrivelse |
+            |---|---|
+            | `SØKNAD` | Søknad som Nav må fatte vedtak i |
+            | `BESTILLING` | Bestilling på bestillingsordningen |
+            | `BYTTE` | Bytte av hjelpemiddel, meldt av formidler |
+            | `BRUKERPASSBYTTE` | Bytte av hjelpemiddel, meldt av personen selv med brukerpass |
+          enum: [ SØKNAD, BESTILLING, BYTTE, BRUKERPASSBYTTE ]
+          example: "SØKNAD"
+        prioritet:
+          type: string
+          description: "`HAST` hvis innsenderen har markert behovsmeldingen som hastesak. Se `levering.hast` for årsaken."
+          enum: [ NORMAL, HAST ]
+        hjmBrukersFnr:
+          $ref: "#/components/schemas/Fodselsnummer"
+        innsendingsdato:
+          type: string
+          format: date
+          description: "Datoen behovsmeldingen ble sendt inn."
+          example: "2025-12-01"
+        innsendingstidspunkt:
+          type: string
+          format: date-time
+          description: "Når behovsmeldingen ble sendt inn, i UTC. Mangler for eldre behovsmeldinger."
+          example: "2025-12-01T09:12:55.918115047Z"
+        skjemaversjon:
+          type: integer
+          format: int32
+          description: "Versjonen av skjemaet innsenderen brukte. Endres når innholdet i skjemaet endres."
+          example: 2
+        vedlegg:
+          type: array
+          description: "Vedlegg til behovsmeldingen. Selve filene deles ikke."
+          items:
+            $ref: "#/components/schemas/Vedlegg"
+        saksbehandlingvarsel:
+          type: array
+          description: "Varsler til saksbehandler hos Nav om hele behovsmeldingen."
+          items:
+            $ref: "#/components/schemas/Varsel"
+        bruker:
+          $ref: "#/components/schemas/Bruker"
+        brukersituasjon:
+          $ref: "#/components/schemas/Brukersituasjon"
+        hjelpemidler:
+          $ref: "#/components/schemas/Hjelpemidler"
+        levering:
+          $ref: "#/components/schemas/Levering"
+    LokalisertTekst:
+      type: object
+      description: "Tekst på bokmål og nynorsk."
+      required: [ nb, nn ]
+      properties:
+        nb:
+          type: string
+          description: "Bokmål."
+        nn:
+          type: string
+          description: "Nynorsk."
+    Personnavn:
+      type: object
+      required: [ fornavn, etternavn ]
+      properties:
+        fornavn:
+          type: string
+          example: "Ola"
+        mellomnavn:
+          type: string
+          nullable: true
+        etternavn:
+          type: string
+          example: "Nordmann"
+    Veiadresse:
+      type: object
+      description: |
+        En postadresse med opptil tre adresselinjer. `adresselinje2` og `adresselinje3` er utelatt når de ikke har verdi.
+        I eldre behovsmeldinger kan hele adressen stå i `adresselinje1`, også når den har flere deler skilt med komma.
+
+        Bruk `adresselinje1`, `adresselinje2` og `adresselinje3` når du trenger linjene hver for seg, for eksempel til en adresselapp. Bruk `adresse` når du vil ha hele adressen på én linje.
+      required: [ adresselinje1, postnummer, poststed, adresse ]
+      properties:
+        adresselinje1:
+          type: string
+          description: "Første adresselinje, vanligvis gate og husnummer."
+          example: "Storgata 1"
+        adresselinje2:
+          type: string
+          description: "Andre adresselinje, for eksempel oppgang, bolignummer eller c/o."
+          example: "H0201"
+        adresselinje3:
+          type: string
+          description: "Tredje adresselinje."
+        postnummer:
+          type: string
+          pattern: '^\d{4}$'
+          example: "0155"
+        poststed:
+          type: string
+          example: "Oslo"
+        adresse:
+          type: string
+          description: "Hele adressen på én linje: adresselinjene som har verdi, skilt med komma og mellomrom."
+          example: "Storgata 1, H0201"
+    Varsel:
+      type: object
+      required: [ tekst, type ]
+      properties:
+        tekst:
+          $ref: "#/components/schemas/LokalisertTekst"
+        type:
+          type: string
+          enum: [ INFO, WARNING ]
+    Vedlegg:
+      type: object
+      required: [ id, navn, type ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        navn:
+          type: string
+          description: "Filnavnet."
+          example: "legeerklæring.pdf"
+        type:
+          type: string
+          enum:
+            - LEGEERKLÆRING_FOR_VARMEHJELPEMIDDEL
+            - DØRAUTOMATIKK_DØR_BILDE
+            - DØRAUTOMATIKK_DØR_PRODUSENT_DOKUMENTASJON
+            - DØRAUTOMATIKK_EKSISTERENDE_DØRAUTOMATIKK_BILDE
+            - DØRAUTOMATIKK_MÅLSATT_TEGNING
+            - DØRAUTOMATIKK_GODKJENNING_MONTERING
+            - STELLEBORD_VEGGMONTERT_MÅLSATT_TEGNING
+            - STELLEBORD_VEGGMONTERT_GODKJENNING_MONTERING
+            - KROPPSTØRKER_GODKJENNING_MONTERING
+            - SPYL_OG_TØRKEFUNKSJON_MÅLSATT_TEGNING
+            - SPYL_OG_TØRKEFUNKSJON_BILDE
+            - SPYL_OG_TØRKEFUNKSJON_GODKJENNING_MONTERING
+            - STASJONÆR_RAMPE_MÅLSATT_TEGNING
+            - STASJONÆR_RAMPE_BILDER
+            - STASJONÆR_RAMPE_GODKJENNING_MONTERING
+            - BADEKAR_MÅLSATT_TEGNING
+            - BADEKAR_GODKJENNING_MONTERING
+            - BADEKAR_BAD_BILDER
+    Bruker:
+      type: object
+      description: "Personen behovsmeldingen gjelder."
+      required: [ fnr, navn, signaturtype ]
+      properties:
+        fnr:
+          $ref: "#/components/schemas/Fodselsnummer"
+        navn:
+          $ref: "#/components/schemas/Personnavn"
+        signaturtype:
+          type: string
+          description: |
+            Hvordan personen har samtykket til behovsmeldingen.
+
+            | Verdi | Beskrivelse |
+            |---|---|
+            | `BRUKER_BEKREFTER` | Personen bekrefter selv på nav.no |
+            | `FULLMAKT` | Innsenderen har fullmakt fra personen |
+            | `FRITAK_FRA_FULLMAKT` | Innsenderen har fritak fra å innhente fullmakt |
+            | `IKKE_INNHENTET_FORDI_BYTTE` | Ikke innhentet, behovsmeldingen er et bytte |
+            | `IKKE_INNHENTET_FORDI_BRUKERPASSBYTTE` | Ikke innhentet, behovsmeldingen er et brukerpassbytte |
+            | `IKKE_INNHENTET_FORDI_KUN_TILBEHØR`, `_V2`, `_V3` | Ikke innhentet, behovsmeldingen gjelder bare tilbehør. Versjonene viser hvilken tekst innsenderen så. |
+          enum:
+            - BRUKER_BEKREFTER
+            - FULLMAKT
+            - FRITAK_FRA_FULLMAKT
+            - IKKE_INNHENTET_FORDI_BYTTE
+            - IKKE_INNHENTET_FORDI_BRUKERPASSBYTTE
+            - IKKE_INNHENTET_FORDI_KUN_TILBEHØR
+            - IKKE_INNHENTET_FORDI_KUN_TILBEHØR_V2
+            - IKKE_INNHENTET_FORDI_KUN_TILBEHØR_V3
+        telefon:
+          type: string
+          nullable: true
+          example: "12345678"
+        veiadresse:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Veiadresse"
+          nullable: true
+          description: "Personens adresse."
+        kommunenummer:
+          type: string
+          nullable: true
+          pattern: '^\d{4}$'
+          example: "0301"
+        brukernummer:
+          type: string
+          nullable: true
+          description: "Personens brukernummer hos hjelpemiddelsentralen."
+        kilde:
+          type: string
+          nullable: true
+          description: "Hvor personopplysningene kommer fra: folkeregisteret (`PDL`) eller oppgitt av innsenderen (`FORMIDLER`)."
+          enum: [ PDL, FORMIDLER ]
+        legacyopplysninger:
+          type: array
+          description: "Opplysninger som bare finnes i eldre behovsmeldinger. Vises som de er."
+          items:
+            type: object
+            required: [ ledetekst, innhold ]
+            properties:
+              ledetekst:
+                $ref: "#/components/schemas/LokalisertTekst"
+              innhold:
+                $ref: "#/components/schemas/LokalisertTekst"
+    Brukersituasjon:
+      type: object
+      required: [ vilkår, funksjonsnedsettelser ]
+      properties:
+        vilkår:
+          type: array
+          uniqueItems: true
+          description: "Vilkår innsenderen har bekreftet. `tekst` er teksten innsenderen så."
+          items:
+            type: object
+            required: [ vilkårtype, tekst ]
+            properties:
+              vilkårtype:
+                type: string
+                description: "`NEDSATT_FUNKSJON`, `STØRRE_BEHOV` og `PRAKTISKE_PROBLEM` finnes bare i eldre behovsmeldinger."
+                enum:
+                  - NEDSATT_FUNKSJON
+                  - STØRRE_BEHOV
+                  - PRAKTISKE_PROBLEM
+                  - PRAKTISKE_PROBLEMER_I_DAGLIGLIVET_V1
+                  - VESENTLIG_OG_VARIG_NEDSATT_FUNKSJONSEVNE_V1
+                  - KAN_IKKE_LØSES_MED_ENKLERE_HJELPEMIDLER_V1
+                  - I_STAND_TIL_Å_BRUKE_HJELPEMIDLENE_V1
+              tekst:
+                $ref: "#/components/schemas/LokalisertTekst"
+        funksjonsnedsettelser:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [ BEVEGELSE, KOGNISJON, HØRSEL, SYN ]
+        funksjonsbeskrivelse:
+          type: object
+          nullable: true
+          required: [ innbyggersVarigeFunksjonsnedsettelse, beskrivelse ]
+          properties:
+            innbyggersVarigeFunksjonsnedsettelse:
+              type: string
+              description: "`UAVKLART` er erstattet av `UAVKLART_V2` og finnes bare i eldre behovsmeldinger."
+              enum: [ ALDERDOMSSVEKKELSE, ANNEN_VARIG_DIAGNOSE, ANNEN_DIAGNOSE, UAVKLART, UAVKLART_V2 ]
+            diagnose:
+              type: string
+              nullable: true
+              description: "Diagnosen, hvis innsenderen har oppgitt den."
+            beskrivelse:
+              type: string
+              description: "Innsenderens beskrivelse av funksjonsnedsettelsen."
+    Levering:
+      type: object
+      description: "Hvem som følger opp, og hvordan hjelpemidlene skal leveres."
+      required: [ hjelpemiddelformidler ]
+      properties:
+        hjelpemiddelformidler:
+          type: object
+          required: [ navn, arbeidssted, stilling, telefon, adresse, epost, treffesEnklest ]
+          properties:
+            navn:
+              $ref: "#/components/schemas/Personnavn"
+            arbeidssted:
+              type: string
+            stilling:
+              type: string
+            telefon:
+              type: string
+            adresse:
+              $ref: "#/components/schemas/Veiadresse"
+            epost:
+              type: string
+            treffesEnklest:
+              type: string
+              description: "Fritekst om når formidleren treffes best."
+            kommunenavn:
+              type: string
+              nullable: true
+            kommunenummer:
+              type: string
+              nullable: true
+              pattern: '^\d{4}$'
+        oppfølgingsansvarlig:
+          type: string
+          nullable: true
+          description: "Hvem som har ansvar for oppfølging og opplæring. Ved `ANNEN_OPPFØLGINGSANSVARLIG` er `annenOppfølgingsansvarlig` fylt ut. Mangler når innsenderen ikke fikk spørsmålet, for eksempel ved søknad om tilskudd til rimelige hjelpemidler."
+          enum: [ HJELPEMIDDELFORMIDLER, ANNEN_OPPFØLGINGSANSVARLIG ]
+        annenOppfølgingsansvarlig:
+          type: object
+          nullable: true
+          required: [ navn, arbeidssted, stilling, telefon, ansvarFor ]
+          properties:
+            navn:
+              $ref: "#/components/schemas/Personnavn"
+            arbeidssted:
+              type: string
+            stilling:
+              type: string
+            telefon:
+              type: string
+            ansvarFor:
+              type: string
+              description: "Fritekst om hva personen har ansvar for."
+            epost:
+              type: string
+              nullable: true
+            erGjortOppmerksomPåOpplæringsansvar:
+              type: boolean
+              nullable: true
+        utleveringsmåte:
+          type: string
+          nullable: true
+          description: |
+            Hvor hjelpemidlene skal leveres. Mangler når innsenderen ikke fikk spørsmålet, for eksempel fordi alle hjelpemidlene allerede er utlevert.
+            `ALLEREDE_UTLEVERT_AV_NAV` finnes bare i eldre behovsmeldinger.
+          enum: [ FOLKEREGISTRERT_ADRESSE, ANNEN_BRUKSADRESSE, HJELPEMIDDELSENTRALEN, ALLEREDE_UTLEVERT_AV_NAV ]
+        annenUtleveringsadresse:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Veiadresse"
+          nullable: true
+          description: "Fylt ut ved `ANNEN_BRUKSADRESSE`."
+        annenUtleveringskommune:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Kommune"
+          nullable: true
+          description: "Kommunen til `annenUtleveringsadresse`."
+        annenUtleveringsbydel:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/Bydel"
+          nullable: true
+          description: "Bydelen til `annenUtleveringsadresse`, for kommuner med bydeler."
+        annenUtleveringMottaker:
+          type: string
+          nullable: true
+          description: "Hvem som tar imot hjelpemidlene på `annenUtleveringsadresse`."
+        utleveringKontaktperson:
+          type: string
+          nullable: true
+          description: "Hvem Nav skal kontakte ved utlevering. Ved `ANNEN_KONTAKTPERSON` er `annenKontaktperson` fylt ut. Mangler når alle hjelpemidlene allerede er utlevert."
+          enum: [ HJELPEMIDDELBRUKER, HJELPEMIDDELFORMIDLER, ANNEN_KONTAKTPERSON ]
+        annenKontaktperson:
+          type: object
+          nullable: true
+          required: [ navn, telefon ]
+          properties:
+            navn:
+              $ref: "#/components/schemas/Personnavn"
+            telefon:
+              type: string
+        utleveringMerknad:
+          type: string
+          nullable: true
+          description: "Fritekst om utleveringen. Kan mangle eller være tom."
+        hast:
+          type: object
+          nullable: true
+          description: "Fylt ut når `prioritet` er `HAST`."
+          required: [ hasteårsaker ]
+          properties:
+            hasteårsaker:
+              type: array
+              uniqueItems: true
+              description: "`UTSKRIVING_FRA_SYKEHUS_SOM_IKKE_KAN_PLANLEGGES` og `_V2` finnes bare i eldre behovsmeldinger."
+              items:
+                type: string
+                enum:
+                  - UTVIKLING_AV_TRYKKSÅR
+                  - TERMINALPLEIE
+                  - UTSKRIVING_FRA_SYKEHUS_SOM_IKKE_KAN_PLANLEGGES
+                  - UTSKRIVING_FRA_SYKEHUS_SOM_IKKE_KAN_PLANLEGGES_V2
+                  - UTSKRIVING_FRA_SYKEHUS_SOM_IKKE_KAN_PLANLEGGES_V3
+                  - RASK_FORVERRING_AV_ALVORLIG_DIAGNOSE
+                  - ANNET
+            hastBegrunnelse:
+              type: string
+              nullable: true
+              description: "Fritekst, fylt ut ved `ANNET`."
+        automatiskUtledetTilleggsinfo:
+          type: array
+          uniqueItems: true
+          description: "Informasjon Nav har utledet fra svarene, ikke noe innsenderen har svart på direkte."
+          items:
+            type: string
+            enum: [ UTLEVERING_KALENDERAPP, ALLE_HJELPEMIDLER_ER_UTLEVERT ]
+    Kommune:
+      type: object
+      required: [ nummer, navn ]
+      properties:
+        nummer:
+          type: string
+          pattern: '^\d{4}$'
+          example: "0301"
+        navn:
+          type: string
+          example: "Oslo"
+    Bydel:
+      type: object
+      required: [ nummer, navn ]
+      properties:
+        nummer:
+          type: string
+          pattern: '^\d{6}$'
+          example: "030105"
+        navn:
+          type: string
+          example: "Frogner"
+    Bruksarena:
+      type: string
+      enum:
+        - EGET_HJEM
+        - EGET_HJEM_IKKE_AVLASTNING
+        - OMSORGSBOLIG_BOFELLESKAP_SERVICEBOLIG
+        - BARNEHAGE
+        - GRUNN_ELLER_VIDEREGÅENDE_SKOLE
+        - SKOLEFRITIDSORDNING
+        - INSTITUSJON
+        - INSTITUSJON_BARNEBOLIG
+        - INSTITUSJON_BARNEBOLIG_KUN_PERSONLIG_BRUK
+    Hjelpemidler:
+      type: object
+      required: [ hjelpemidler, totaltAntall ]
+      properties:
+        hjelpemidler:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hjelpemiddel"
+        tilbehør:
+          type: array
+          nullable: true
+          description: "Tilbehør som ikke er knyttet til et hjelpemiddel i behovsmeldingen, for eksempel tilbehør til et hjelpemiddel personen allerede har."
+          items:
+            $ref: "#/components/schemas/Tilbehor"
+        produktkategorier:
+          type: array
+          description: "Produkter som formidles som en helhet, for eksempel dørautomatikk."
+          items:
+            $ref: "#/components/schemas/Produktkategori"
+        totaltAntall:
+          type: integer
+          format: int32
+          description: "Summen av `antall` for hjelpemidler og tilbehør."
+    Hjelpemiddel:
+      type: object
+      required: [ hjelpemiddelId, antall, produkt, tilbehør, bytter, bruksarenaer, utlevertinfo, opplysninger, varsler ]
+      properties:
+        hjelpemiddelId:
+          type: string
+          description: "Unik id for hjelpemiddelet i behovsmeldingen. UUID i nye behovsmeldinger, annet format i eldre."
+          example: "3752ca85-975a-48c9-93c1-01785e4230c3"
+        antall:
+          type: integer
+          format: int32
+          minimum: 1
+        produkt:
+          type: object
+          required: [ hmsArtNr, artikkelnavn, iso8, iso8Tittel, delkontrakttittel, sortimentkategori ]
+          properties:
+            hmsArtNr:
+              type: string
+              description: "Navs artikkelnummer (HMS-nummer)."
+              example: "123456"
+            artikkelnavn:
+              type: string
+            iso8:
+              type: string
+              description: "Isokategori (ISO 9999) med 8 siffer."
+              pattern: '^\d{8}$'
+              example: "12060101"
+            iso8Tittel:
+              type: string
+            iso8KortTittel:
+              type: string
+              description: "Kort tittel på isokategorien. Tom for eldre behovsmeldinger."
+            delkontrakttittel:
+              type: string
+              description: "Tittel på delkontrakten i rammeavtalen."
+            sortimentkategori:
+              type: string
+            delkontraktId:
+              type: string
+              nullable: true
+            rangering:
+              type: integer
+              format: int32
+              nullable: true
+              description: "Rangering på rammeavtalen. Mangler hvis produktet ikke er på rammeavtale."
+              example: 1
+        tilbehør:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tilbehor"
+        bytter:
+          type: array
+          description: "Hjelpemidler personen har som skal byttes ut med dette."
+          items:
+            type: object
+            required: [ erTilsvarende, hmsnr, hjmNavn, hjmKategori ]
+            properties:
+              erTilsvarende:
+                type: boolean
+                description: "`true` hvis hjelpemiddelet byttes med et tilsvarende."
+              hmsnr:
+                type: string
+                description: "HMS-nummer på hjelpemiddelet som byttes ut."
+              serienr:
+                type: string
+                nullable: true
+              hjmNavn:
+                type: string
+              hjmKategori:
+                type: string
+              årsak:
+                type: string
+                nullable: true
+                enum: [ UTSLITT, VOKST_FRA, ENDRINGER_I_INNBYGGERS_FUNKSJON, FEIL_STØRRELSE, VURDERT_SOM_ØDELAGT_AV_LOKAL_TEKNIKER ]
+              versjon:
+                type: string
+                description: "Versjonen av byttemodellen."
+                example: "v1"
+        bruksarenaer:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Bruksarena"
+        utlevertinfo:
+          type: object
+          required: [ alleredeUtlevertFraHjelpemiddelsentralen ]
+          properties:
+            alleredeUtlevertFraHjelpemiddelsentralen:
+              type: boolean
+            utleverttype:
+              type: string
+              nullable: true
+              description: "Hvordan hjelpemiddelet allerede er utlevert. Fylt ut når `alleredeUtlevertFraHjelpemiddelsentralen` er `true`."
+              enum: [ FREMSKUTT_LAGER, KORTTIDSLÅN, OVERFØRT, ANNET ]
+            overførtFraBruker:
+              type: string
+              nullable: true
+              description: "Brukernummeret hjelpemiddelet er overført fra, ved `OVERFØRT`."
+            annenKommentar:
+              type: string
+              nullable: true
+              description: "Fritekst, ved `ANNET`."
+        opplysninger:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opplysning"
+        varsler:
+          type: array
+          description: "Varsler innsenderen fikk om hjelpemiddelet."
+          items:
+            $ref: "#/components/schemas/Varsel"
+        saksbehandlingvarsel:
+          type: array
+          description: "Varsler til saksbehandler hos Nav om hjelpemiddelet."
+          items:
+            $ref: "#/components/schemas/Varsel"
+    Tilbehor:
+      type: object
+      required: [ hmsArtNr, navn, antall ]
+      properties:
+        tilbehørId:
+          type: string
+          format: uuid
+          nullable: true
+        hmsArtNr:
+          type: string
+          description: "Navs artikkelnummer (HMS-nummer)."
+          example: "654321"
+        navn:
+          type: string
+        iso6:
+          type: string
+          nullable: true
+          description: "Isokategori (ISO 9999) med 6 siffer."
+          pattern: '^\d{6}$'
+          example: "120606"
+        antall:
+          type: integer
+          format: int32
+          minimum: 1
+        begrunnelse:
+          type: string
+          nullable: true
+          description: "Innsenderens begrunnelse for tilbehøret."
+        fritakFraBegrunnelseÅrsak:
+          type: string
+          nullable: true
+          description: "Hvorfor innsenderen ikke måtte begrunne tilbehøret."
+          enum: [ ER_PÅ_BESTILLINGSORDNING, IKKE_I_PILOT, ER_SELVFORKLARENDE_TILBEHØR ]
+        skalBrukesMed:
+          type: object
+          nullable: true
+          description: "Bare for tilbehør som ikke er knyttet til et hjelpemiddel i behovsmeldingen. Sier om tilbehøret hører til et hjelpemiddel i en annen behovsmelding eller et hjelpemiddel personen har på utlån."
+          required: [ type ]
+          properties:
+            type:
+              type: string
+              enum: [ HJELPEMIDDEL_I_INNSENDT_SAK, HJELPEMIDDEL_I_UTLÅN ]
+        opplysninger:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/Opplysning"
+        saksbehandlingvarsel:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/Varsel"
+    Opplysning:
+      type: object
+      description: "Et spørsmål og svaret innsenderen ga. Ment for visning: vis `ledetekst` som overskrift og `innhold` etter `innholdstype`."
+      required: [ ledetekst, innhold ]
+      properties:
+        key:
+          type: object
+          nullable: true
+          description: "Maskinlesbar id for opplysningen. Mangler for eldre behovsmeldinger."
+          required: [ id, versjon ]
+          properties:
+            id:
+              type: string
+              description: "Id for spørsmålet. Åpen kodeliste: nye verdier kan komme når som helst."
+              example: "BRUKSARENA"
+            versjon:
+              type: integer
+              format: int32
+              description: "Øker når spørsmålet eller svaralternativene endres."
+              example: 1
+        ledetekst:
+          $ref: "#/components/schemas/LokalisertTekst"
+        innhold:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tekst"
+        innholdstype:
+          type: string
+          description: |
+            Hvordan `innhold` skal vises.
+            - `TEKST`: ett svar
+            - `LISTE`: flere svar, vises som liste
+            - `NØKKEL_VERDI`: par av `ledetekst` og svar
+          enum: [ TEKST, LISTE, NØKKEL_VERDI ]
+    Tekst:
+      type: object
+      description: "Ett svar. Enten `fritekst` eller `forhåndsdefinertTekst` er fylt ut."
+      properties:
+        ledetekst:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/LokalisertTekst"
+          nullable: true
+          description: "Bare ved `innholdstype` `NØKKEL_VERDI`."
+        fritekst:
+          type: string
+          nullable: true
+          description: "Svar skrevet av innsenderen."
+        forhåndsdefinertTekst:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/LokalisertTekst"
+          nullable: true
+          description: "Svaralternativ innsenderen valgte."
+        begrepsforklaring:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/LokalisertTekst"
+          nullable: true
+          description: "Forklaring av et begrep i `forhåndsdefinertTekst`, for eksempel «avlastningsbolig»."
+    Produktkategori:
+      type: object
+      required: [ id, type, navn, antall, delkontrakttittel, bruksarenaer, opplysninger ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: "Hvilken produktkategori det søkes om. Nye verdier kan komme."
+          enum:
+            - LYDOVERFØRINGSANLEGG
+            - DØRAUTOMATIKK
+            - STELLEBORD_VEGGMONTERT
+            - KROPPSTØRKER
+            - SPYL_OG_TØRKEFUNKSJON
+            - TILSKUDD_RIMELIGE_HJELPEMIDLER
+            - BADEKAR
+            - STASJONÆR_RAMPE
+        navn:
+          type: string
+        antall:
+          type: integer
+          format: int32
+        delkontrakttittel:
+          type: string
+        bruksarenaer:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bruksarena"
+        opplysninger:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opplysning"
+        hjelpemidler:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/Produktlisteelement"
+        tilbehør:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/Produktlisteelement"
+        vedlegg:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vedlegg"
+        komponenter:
+          type: array
+          description: "Delene produktkategorien består av, for eksempel hver dør som skal ha dørautomatikk."
+          items:
+            type: object
+            required: [ id, type, navn, opplysninger, vedlegg ]
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum: [ DØR ]
+              navn:
+                type: string
+              opplysninger:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Opplysning"
+              vedlegg:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vedlegg"
+    Produktlisteelement:
+      type: object
+      required: [ hmsArtNr, navn, antall ]
+      properties:
+        hmsArtNr:
+          type: string
+        navn:
+          type: string
+        antall:
+          type: integer
+          format: int32
+        opplysninger:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opplysning"
+    Ordrelinje:
+      type: object
+      description: "Én linje i en ordre fra Navs hjelpemiddelsentral, slik den er registrert i Navs lagersystem."
+      required:
+        - id
+        - fnrBruker
+        - sendtTilAdresse
+        - skipningsdato
+        - ordrenr
+        - ordrelinje
+        - delordrelinje
+        - artikkelnr
+        - hjelpemiddeltype
+        - artikkelbeskrivelse
+        - produktgruppeNr
+        - produktgruppe
+        - antall
+        - enhet
+        - serieNummer
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: "Unik id for ordrelinjen. Bruk den til å hoppe over ordrelinjer du allerede har."
+          example: 10000
+        fnrBruker:
+          type: string
+          description: "Fødselsnummer eller D-nummer til personen hjelpemiddelet skal til. Normalt 11 siffer, men Nav kontrollerer ikke formatet."
+          example: "26848497710"
+        sendtTilAdresse:
+          type: string
+          description: "Leveringsadressen ordrelinjen er sendt til, som fritekst. Avgjør hvilken kommune som får se ordrelinjen."
+          example: "1505 Kristiansund Hjelpemiddellageret Bedriftsveien 10"
+        skipningsdato:
+          type: string
+          format: date
+          description: "Datoen ordrelinjen ble sendt fra hjelpemiddelsentralen. Brukes av `fraOgMedDato`."
+          example: "2026-10-09"
+        ordrenr:
+          type: integer
+          format: int32
+          description: "Ordrenummeret. En ordre kan ha flere ordrelinjer."
+          example: 20000
+        ordrelinje:
+          type: integer
+          format: int32
+          description: "Linjenummeret i ordren."
+          example: 1
+        delordrelinje:
+          type: integer
+          format: int32
+          description: "Nummeret på delleveransen når en ordrelinje sendes i flere omganger."
+          example: 1
+        artikkelnr:
+          type: string
+          description: "Navs artikkelnummer (HMS-nummer)."
+          example: "326569"
+        hjelpemiddeltype:
+          type: string
+          description: "Typen artikkel, for eksempel `Hjelpemiddel`, `Individstyrt hjelpemiddel` eller `Del`. Åpen liste: andre verdier kan forekomme."
+          example: "Hjelpemiddel"
+        artikkelbeskrivelse:
+          type: string
+          description: "Navn eller beskrivelse av artikkelen."
+          example: "Rullator 4 hjul"
+        skipningsinstrukser:
+          type: string
+          nullable: true
+          description: "Fritekst fra hjelpemiddelsentralen om leveransen, for eksempel mål eller kontaktperson."
+        produktgruppeNr:
+          type: string
+          description: "Nummeret på produktgruppen, vanligvis isokategorien (ISO 9999) med 6 siffer."
+          example: "122203"
+        produktgruppe:
+          type: string
+          description: "Navnet på produktgruppen."
+          example: "Manuelle armdrevne rullestoler"
+        antall:
+          type: number
+          format: double
+          description: "Antall i `enhet`. Kan være et desimaltall, for eksempel lengde i meter."
+          example: 1.0
+        enhet:
+          type: string
+          description: "Enheten for `antall`, for eksempel `STK` (stykk)."
+          example: "STK"
+        brukerNummer:
+          type: string
+          nullable: true
+          description: "Personens brukernummer hos hjelpemiddelsentralen. Mangler hvis Nav ikke fant det."
+          example: "47516"
+        soknadId:
+          type: string
+          format: uuid
+          nullable: true
+          description: "Id til behovsmeldingen ordrelinjen hører til, samme verdi som `behovsmeldingId` i `GET /v3/kvitteringer`. Mangler hvis ordrelinjen ikke kommer fra en digital behovsmelding, eller Nav ikke fant koblingen."
+          example: "3752ca85-975a-48c9-93c1-01785e4230c3"
+        serieNummer:
+          type: array
+          description: "Serienumrene til artiklene i ordrelinjen. Tom hvis artikkelen ikke har serienummer."
+          items:
+            type: string
+          example: ["34832"]
+    ProduktSide:
+      type: object
+      description: "Én side med produkter."
+      required:
+        - query
+        - hasMore
+        - results
+      properties:
+        query:
+          type: object
+          description: "Filtrene som ble brukt, med standardverdier fylt inn."
+          required:
+            - limit
+            - since
+          properties:
+            limit:
+              type: integer
+              format: int32
+              example: 500
+            since:
+              type: string
+              description: "Lokal norsk tid uten tidssone."
+              example: "2026-10-01T00:00:00"
+            before:
+              type: string
+              nullable: true
+              description: "Lokal norsk tid uten tidssone. Utelatt hvis `before` ikke var oppgitt."
+              example: "2026-10-11T14:03:27.512345"
+        hasMore:
+          type: boolean
+          description: "`true` hvis flere produkter passer med filtrene enn det som er i `results`. Hent neste side med `before`."
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Produkt"
+    Produkt:
+      type: object
+      description: "Et produkt (en artikkel) i Navs hjelpemiddeldatabase."
+      required:
+        - id
+        - identifier
+        - supplier
+        - supplierRef
+        - title
+        - articleName
+        - attributes
+        - status
+        - isoCategory
+        - data
+        - media
+        - agreements
+        - hasAgreement
+        - isDelete
+        - created
+        - updated
+        - expired
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Unik og stabil id for produktet."
+          example: "8f0a5a1c-3b0e-4e7c-9a7b-2f4f2f6c1d11"
+        identifier:
+          type: string
+          description: "Produktets id i kildesystemet det ble registrert i."
+        hmsArtNr:
+          type: string
+          nullable: true
+          description: "Navs artikkelnummer (HMS-nummer). Mangler hvis produktet ikke har fått HMS-nummer."
+          example: "326569"
+        supplierRef:
+          type: string
+          description: "Leverandørens artikkelnummer."
+          example: "1234-56"
+        supplier:
+          $ref: "#/components/schemas/ProduktLeverandor"
+        title:
+          type: string
+          description: "Navnet på produktserien produktet hører til."
+          example: "Rullator Classic"
+        articleName:
+          type: string
+          description: "Navnet på denne varianten av produktet."
+          example: "Rullator Classic lav"
+        attributes:
+          $ref: "#/components/schemas/ProduktAttributter"
+        status:
+          type: string
+          enum: [ ACTIVE, INACTIVE ]
+          description: |
+            - `ACTIVE`: produktet er aktivt i hjelpemiddeldatabasen
+            - `INACTIVE`: produktet er ikke lenger aktivt, men finnes fortsatt
+
+            Slettede produkter er ikke med i svaret.
+        seriesId:
+          type: string
+          format: uuid
+          nullable: true
+          description: "Id til produktserien. Produkter i samme serie har samme `seriesId`."
+          example: "c7a3e9a2-5d0f-4b8e-8f3c-0e1d2b3a4c5d"
+        isoCategory:
+          type: string
+          description: "ISO 9999-kategorien produktet er klassifisert under. 6 siffer, eller 8 siffer når Nav har delt kategorien videre."
+          example: "12060601"
+        isoCategoryTitle:
+          type: string
+          nullable: true
+          description: "Navnet på ISO-kategorien. Mangler hvis Nav ikke kjenner kategorien."
+          example: "Rullatorer"
+        isoCategoryTitleShort:
+          type: string
+          nullable: true
+          description: "Kort navn på ISO-kategorien."
+        isoCategoryText:
+          type: string
+          nullable: true
+          description: "Beskrivelse av ISO-kategorien."
+        isoCategoryTextShort:
+          type: string
+          nullable: true
+          description: "Kort beskrivelse av ISO-kategorien."
+        isoCategory22:
+          type: string
+          nullable: true
+          description: "Kategorien etter ISO 9999:2022. Mangler hvis produktet ikke er klassifisert etter denne utgaven."
+        isoCategoryTitle22:
+          type: string
+          nullable: true
+          description: "Navnet på kategorien etter ISO 9999:2022."
+        isoCategoryText22:
+          type: string
+          nullable: true
+          description: "Beskrivelse av kategorien etter ISO 9999:2022."
+        data:
+          type: array
+          description: "Tekniske data, for eksempel mål og vekt."
+          items:
+            $ref: "#/components/schemas/ProduktTekniskData"
+        media:
+          type: array
+          description: "Bilder, dokumenter og videoer, sortert etter `priority`."
+          items:
+            $ref: "#/components/schemas/ProduktMedia"
+        agreements:
+          type: array
+          description: "Avtalene med Nav som produktet er på nå. Bare avtaler som er publisert, aktive og ikke utløpt, er med."
+          items:
+            $ref: "#/components/schemas/ProduktAvtale"
+        hasAgreement:
+          type: boolean
+          description: "`true` hvis `agreements` ikke er tom."
+        isDelete:
+          type: boolean
+          description: "Alltid `false`. Slettede produkter er ikke med i svaret."
+        created:
+          type: string
+          description: "Når produktet ble opprettet. Lokal norsk tid uten tidssone."
+          example: "2021-03-15T10:22:01"
+        updated:
+          type: string
+          description: "Når produktet sist ble endret. Lokal norsk tid uten tidssone. Bestemmer rekkefølgen og brukes av `since` og `before`."
+          example: "2026-10-11T14:03:27.512345"
+        expired:
+          type: string
+          description: "Når produktet utløper eller utløp. Lokal norsk tid uten tidssone."
+          example: "2036-03-15T10:22:01"
+    ProduktLeverandor:
+      type: object
+      description: "Leverandøren av produktet."
+      required:
+        - id
+        - identifier
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Unik og stabil id for leverandøren."
+        identifier:
+          type: string
+          description: "Leverandørens id i kildesystemet."
+        name:
+          type: string
+          description: "Leverandørens navn."
+          example: "Hjelpemiddel AS"
+    ProduktAttributter:
+      type: object
+      description: "Beskrivende tekster om produktet."
+      properties:
+        series:
+          type: string
+          nullable: true
+          description: "Navnet på produktserien."
+        shortdescription:
+          type: string
+          nullable: true
+          description: "Kort beskrivelse. Kan inneholde HTML."
+        text:
+          type: string
+          nullable: true
+          description: "Lang beskrivelse. Kan inneholde HTML."
+        url:
+          type: string
+          nullable: true
+          description: "Lenke til mer informasjon hos leverandøren."
+    ProduktTekniskData:
+      type: object
+      description: "Én teknisk egenskap ved produktet."
+      required:
+        - key
+        - value
+        - unit
+      properties:
+        key:
+          type: string
+          description: "Navnet på egenskapen."
+          example: "Setehøyde"
+        value:
+          type: string
+          description: "Verdien, alltid som tekst."
+          example: "52"
+        unit:
+          type: string
+          description: "Enheten. Tom tekst hvis egenskapen ikke har enhet."
+          example: "cm"
+    ProduktMedia:
+      type: object
+      description: "Et bilde, dokument eller en video knyttet til produktet."
+      required:
+        - uri
+        - priority
+        - type
+        - source
+      properties:
+        uri:
+          type: string
+          description: "Hvor filen ligger. Full URL når `source` er `EXTERNALURL`, ellers en sti. Se beskrivelsen av endepunktet for hvordan du lager full adresse av stien."
+          example: "orig/66397.jpg"
+        priority:
+          type: integer
+          format: int32
+          description: "Rekkefølgen filene skal vises i. Lavest først."
+          example: 1
+        type:
+          type: string
+          enum: [ PDF, IMAGE, VIDEO, XLS, OTHER ]
+          description: "Filtypen."
+        text:
+          type: string
+          nullable: true
+          description: "Beskrivelse av filen."
+        source:
+          type: string
+          enum: [ HMDB, REGISTER, EXTERNALURL, IMPORT, NEWS, UNKNOWN ]
+          description: "Hvor filen kommer fra. `EXTERNALURL` betyr at `uri` er en lenke til et annet nettsted."
+    ProduktAvtale:
+      type: object
+      description: "En avtale med Nav som produktet er på, og hvilken delkontrakt (post) det står på."
+      required:
+        - id
+        - label
+        - rank
+        - postNr
+        - expired
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Unik og stabil id for avtalen."
+        identifier:
+          type: string
+          nullable: true
+          description: "Avtalens id i kildesystemet."
+        title:
+          type: string
+          nullable: true
+          description: "Navnet på avtalen."
+        label:
+          type: string
+          description: "Kort navn på avtalen, utledet av avtalens tittel."
+        postId:
+          type: string
+          format: uuid
+          nullable: true
+          description: "Unik og stabil id for posten."
+        postIdentifier:
+          type: string
+          nullable: true
+          description: "Postens id i kildesystemet."
+        postNr:
+          type: integer
+          format: int32
+          description: "Nummeret på posten i avtalen."
+          example: 3
+        postTitle:
+          type: string
+          nullable: true
+          description: "Navnet på posten."
+        rank:
+          type: integer
+          format: int32
+          description: "Produktets rangering på posten. 1 er høyest rangert."
+          example: 1
+        expired:
+          type: string
+          description: "Når avtalen utløper. Lokal norsk tid uten tidssone."
+          example: "2028-04-01T00:00:00"
+    UtlansoversiktRequest:
+      type: object
+      required:
+        - fnr
+        - tjenstligBehov
+      properties:
+        fnr:
+          type: string
+          description: "Fødselsnummer eller D-nummer til personen, 11 siffer."
+          pattern: '^\d{11}$'
+          minLength: 11
+          maxLength: 11
+          example: "26848497710"
+        tjenstligBehov:
+          $ref: "#/components/schemas/TjenstligBehov"
+        isokategorier:
+          type: array
+          description: |
+            Prefikser av isokategorier som oversikten skal filtreres på. Hvert prefiks har 4 til 6 siffer, for eksempel `1222` (alle manuelle rullestoler) eller `122203`. Se `GET /v3/utlansoversikt/isokategorier` for kategoriene som deles.
+            Påkrevd og må ha minst ett element for tjenstlige behov som krever isokategorier. Ignoreres for andre tjenstlige behov.
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^\d{4,6}$'
+            minLength: 4
+            maxLength: 6
+          example: ["1222", "180309"]
+    TjenstligBehov:
+      type: string
+      description: |
+        Behovet kommunen melder. Bestemmer om `isokategorier` er påkrevd. Listen finnes også maskinlesbart i `GET /v3/utlansoversikt/tjenstlige-behov`.
+
+        | Verdi | Beskrivelse | Krever isokategorier |
+        |---|---|---|
+        | `KARTLEGGING_OG_VURDERING_AV_BEHOV` | Kartlegging og vurdering av behov for tekniske hjelpemidler og/eller tilrettelegging fra Nav | Nei |
+        | `MELDE_BEHOV_OM_UTPRØVING_ELLER_VURDERING` | Be om utprøving/vurdering sammen med Nav, før søknad / behovsmelding | Ja |
+        | `MELDE_BEHOV_ENKLE_HJELPEMIDLER_TILBEHØR_PÅ_BESTILLINGSORDNINGEN` | Melde behov om enkle hjelpemidler/tilbehør på bestillingsordningen | Nei |
+        | `MELDE_BEHOV_SØKNAD_OM_TEKNISKE_HJELPEMIDLER_TILBEHØR` | Søke om tekniske hjelpemidler, tilbehør og/eller tilrettelegging | Nei |
+        | `MELDE_BEHOV_OM_KUN_TILBEHØR` | Melde behov om kun tilbehør. Behov for tilbehør må knyttes til bruk av et konkret hjelpemiddel. Personen må ha hjelpemiddelet i utlån, eller det må være meldt behov for det i en sak som venter på vedtak. | Ja |
+        | `MELDE_BEHOV_OM_BYTTE_AV_HJELPEMIDDEL_ELLER_TILBEHØR` | Melde behov om bytte av hjelpemiddel eller tilbehør. Kommunal formidler kan melde behov om bytte til samme type hjelpemiddel/tilbehør, eventuelt et annet hjelpemiddel/tilbehør som løser samme behov. | Ja |
+        | `MELDE_BEHOV_BESTILLE_DELER_FOR_ENKLE_REPARASJONER` | Bestille deler til enkle reparasjoner som kommunen har kompetanse til å løse selv | Ja |
+        | `MELDE_BEHOV_OM_SERVICE_ELLER_MER_KOMPLISERTE_REPARASJONER` | Melde behov om service eller mer kompliserte reparasjoner enn det kommunen har kompetanse til å løse selv | Ja |
+        | `OPPFØLGING_AV_TEKNISKE_HJELPEMIDLER_TILBEHØR` | Oppfølging av tekniske hjelpemidler og/eller tilrettelegging fra Nav: utlevering, tilpasning, ettermontering, opplæring, oppfølging, enkle reparasjoner | Ja |
+        | `INNLEVERING_OG_ELLER_DEMONTERING` | Innlevering og/eller demontering av tekniske hjelpemidler og/eller tilrettelegging fra Nav. Behovet for hjelpemiddelet har opphørt, eller personen ønsker å levere det inn. | Nei |
+      enum:
+        - KARTLEGGING_OG_VURDERING_AV_BEHOV
+        - MELDE_BEHOV_OM_UTPRØVING_ELLER_VURDERING
+        - MELDE_BEHOV_ENKLE_HJELPEMIDLER_TILBEHØR_PÅ_BESTILLINGSORDNINGEN
+        - MELDE_BEHOV_SØKNAD_OM_TEKNISKE_HJELPEMIDLER_TILBEHØR
+        - MELDE_BEHOV_OM_KUN_TILBEHØR
+        - MELDE_BEHOV_OM_BYTTE_AV_HJELPEMIDDEL_ELLER_TILBEHØR
+        - MELDE_BEHOV_BESTILLE_DELER_FOR_ENKLE_REPARASJONER
+        - MELDE_BEHOV_OM_SERVICE_ELLER_MER_KOMPLISERTE_REPARASJONER
+        - OPPFØLGING_AV_TEKNISKE_HJELPEMIDLER_TILBEHØR
+        - INNLEVERING_OG_ELLER_DEMONTERING
+      example: "MELDE_BEHOV_OM_KUN_TILBEHØR"
+    TjenstligeBehov:
+      type: object
+      required:
+        - tjenstligeBehov
+      properties:
+        tjenstligeBehov:
+          type: array
+          items:
+            $ref: "#/components/schemas/TjenstligBehovBeskrivelse"
+    TjenstligBehovBeskrivelse:
+      type: object
+      required:
+        - tjenstligBehov
+        - beskrivelse
+        - kreverIsokategorier
+      properties:
+        tjenstligBehov:
+          $ref: "#/components/schemas/TjenstligBehov"
+        beskrivelse:
+          type: string
+          example: "Melde behov om kun tilbehør"
+        veiledertekst:
+          type: string
+          nullable: true
+          description: "Utfyllende tekst til den som melder behovet. Mangler eller er `null` for noen tjenstlige behov."
+          example: "Behov for tilbehør må knyttes til bruk av et konkret hjelpemiddel. Personen må ha hjelpemiddelet i utlån, eller det må være meldt behov for det i en sak som venter på vedtak."
+        kreverIsokategorier:
+          type: boolean
+          description: "Om `isokategorier` må ha minst ett prefiks for dette tjenstlige behovet."
+          example: true
+    DelteIsokategorier:
+      type: object
+      required:
+        - isokategorier
+      properties:
+        isokategorier:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeltIsokategori"
+    DeltIsokategori:
+      type: object
+      required:
+        - isokategori
+        - beskrivelse
+        - ekskluderteArtikler
+      properties:
+        isokategori:
+          type: string
+          description: "Isokategori med fire siffer."
+          pattern: '^\d{4}$'
+          example: "2290"
+        beskrivelse:
+          type: string
+          example: "Programvare til flere formål"
+        ekskluderteArtikler:
+          type: array
+          description: "Artikler i kategorien som Nav ikke deler, sortert på `artikkelnr`. Tom for de fleste kategorier."
+          items:
+            $ref: "#/components/schemas/EkskludertArtikkel"
+    EkskludertArtikkel:
+      type: object
+      required:
+        - artikkelnr
+        - artikkelBeskrivelse
+      properties:
+        artikkelnr:
+          type: string
+          description: "Artikkelnummer (HMS-nummer) med seks siffer."
+          pattern: '^\d{6}$'
+          example: "313113"
+        artikkelBeskrivelse:
+          type: string
+          example: "Lingdys Pluss"
+    Utlansoversikt:
+      type: object
+      required:
+        - cacheDato
+        - utlån
+      properties:
+        cacheDato:
+          type: string
+          description: "Når Nav hentet oversikten. Lokal norsk tid (Europe/Oslo) uten tidssone, format `yyyy-MM-ddTHH:mm:ss` med valgfrie brøkdeler av sekunder."
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?$'
+          example: "2026-10-09T09:30:15.123"
+        utlån:
+          type: array
+          description: "Utlån etter filtrering. Kan være tom."
+          items:
+            $ref: "#/components/schemas/Utlan"
+    Utlan:
+      type: object
+      required:
+        - artikkelnr
+        - artikkelBeskrivelse
+        - serienr
+        - antall
+        - antallEnhet
+        - isokategori
+        - utlånsDato
+        - erRegistrertPåBostedsadresse
+      properties:
+        artikkelnr:
+          type: string
+          description: "Navs artikkelnummer for hjelpemiddelet."
+          example: "123456"
+        artikkelBeskrivelse:
+          type: string
+          description: "Navn på hjelpemiddelet."
+          example: "Rullestol manuell"
+        serienr:
+          type: string
+          nullable: true
+          description: "Serienummer. `null` hvis hjelpemiddelet ikke har serienummer, for eksempel forbruksmateriell."
+          example: "543210"
+        antall:
+          type: string
+          description: "Antall på utlån. Tekst fordi det kan være et desimaltall, for eksempel lengde i meter."
+          example: "2.5"
+        antallEnhet:
+          type: string
+          description: "Enheten for `antall`, for eksempel `STK` (stykk) eller `lm` (løpemeter)."
+          example: "STK"
+        isokategori:
+          type: string
+          description: "Isokategori (ISO 9999) med 6 siffer."
+          pattern: '^\d{6}$'
+          example: "122203"
+        utlånsDato:
+          type: string
+          format: date
+          nullable: true
+          description: "Datoen utlånet startet. `null` hvis Nav ikke har registrert dato."
+          example: "2026-01-02"
+        erRegistrertPåBostedsadresse:
+          type: boolean
+          description: "`true` hvis hjelpemiddelet er registrert installert på personens bostedsadresse hos Nav. `false` hvis adressene er ulike, eller en av dem mangler."
+          example: true
