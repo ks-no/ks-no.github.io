@@ -28,6 +28,10 @@
     {
       "name": "Kunde synk",
       "description": "Internt bulk-API for kunder. Brukes av `eiendomsavtaler-sync-service` til å opprette og oppdatere kunder fra Matrikkelen."
+    },
+    {
+      "name": "Eiendomsavtale backfill",
+      "description": "Internt API for engangs-backfill av eiendomsavtaler. Brukes av `eiendomsavtaler-sync-service`."
     }
   ],
   "paths": {
@@ -215,6 +219,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonkategoriBulkResultAPIModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ugyldig forespørsel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ikke tilgang",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/eiendomsavtaler/api/v1/eiendomsavtaler/backfill-kontaktinstans-fakturamottaker": {
+      "put": {
+        "tags": [
+          "Eiendomsavtale backfill"
+        ],
+        "description": "Velger eierkontakt og fakturamottaker på nytt for inntil `antall` avtaler der fakturamottaker er en gjeldende kontaktinstans og ikke selv tinglyst eier. Behandlede avtaler faller ut av utvalget, så kalleren gjentar til `antallOppdatert` er 0.",
+        "operationId": "backfillKontaktinstansFakturamottaker",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KontaktinstansFakturamottakerBackfillRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultat av batchen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KontaktinstansFakturamottakerBackfillResultAPIModel"
                 }
               }
             }
@@ -742,6 +797,33 @@
           "IKKE_BOSATT",
           "AKTIV",
           "UKJENT"
+        ]
+      },
+      "KontaktinstansFakturamottakerBackfillRequest": {
+        "type": "object",
+        "properties": {
+          "antall": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "Maks antall avtaler i batchen."
+          }
+        },
+        "required": [
+          "antall"
+        ]
+      },
+      "KontaktinstansFakturamottakerBackfillResultAPIModel": {
+        "type": "object",
+        "properties": {
+          "antallOppdatert": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antall avtaler som fikk ny eierkontakt og fakturamottaker. 0 betyr at det ikke er flere avtaler igjen."
+          }
+        },
+        "required": [
+          "antallOppdatert"
         ]
       },
       "ErrorMessage": {
