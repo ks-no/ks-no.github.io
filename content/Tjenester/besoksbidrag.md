@@ -32,7 +32,7 @@ Tjenesten tilbyr:
 |-------------|--------|----------|
 | Register-API | ✅ Tilgjengelig. Kan endres frem til 1. desember | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
 | Rapportering via Altinn (skjema) | 🚧 Kommer | Skjema publiseres via Altinn |
-| Rapportering via API | 🚧 Kommer | Ikke publisert |
+| Rapportering via API | 🚧 Kommer | [Foreløpig beskrivelse](#rapportering-via-altinn-api) |
 
 ## Kom i gang
 
@@ -102,9 +102,137 @@ curl https://api.fiks.ks.no/besoksbidrag-register/api/v1/municipalities
 }
 ```
 
-### Rapporterings-API og skjema
+### Rapportering via Altinn-API
 
-Ikke publisert ennå. Skjema kommer via Altinn, og API-spesifikasjon for automatisert rapportering lenkes her når den er klar.
+> **Foreløpig:** Tjenesten er ikke publisert ennå. Beskrivelsen viser hvordan innsending fra egne systemer skal fungere, men datamodell og detaljer kan endres før publisering.
+
+Skjemaet for rapportering er en Altinn 3-app, `ksdigi/besoksbidrag-virksomhet`. Alt du kan gjøre i skjemaet på altinn.no, kan systemet ditt gjøre gjennom appens API. Skjemaet går gjennom de samme stegene, og de samme reglene gjelder.
+
+**Base-URL per miljø** (kalt `{app}` nedenfor):
+
+- **Test (tt02):** `https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet`
+- **Produksjon:** `https://ksdigi.apps.altinn.no/ksdigi/besoksbidrag-virksomhet`
+
+Hele API-et er dokumentert i Swagger på `{app}/swagger`. Datamodellen som JSON Schema får du på `{app}/api/jsonschema/FormData`.
+
+#### Autentisering med systembruker
+
+Systemet ditt rapporterer på vegne av en virksomhet med en [systembruker](https://docs.altinn.studio/en/authorization/guides/system-vendor/) i Altinn:
+
+1. **Registrer systemet** i Altinns systemregister, med rettigheter til ressursen `app_ksdigi_besoksbidrag-virksomhet`.
+2. **Be om en systembruker** for hver virksomhet du skal rapportere for. Virksomheten godkjenner forespørselen i Altinn.
+3. **Hent et Maskinporten-token** for systembrukeren, med `authorization_details` av typen `urn:altinn:systemuser` og scopene `altinn:instances.read altinn:instances.write`.
+4. **Veksle det inn i et Altinn-token** med `GET https://platform.altinn.no/authentication/api/v1/exchange/maskinporten` (test: `platform.tt02.altinn.no`). Maskinporten-tokenet kan ikke brukes direkte mot appen.
+
+Altinn-tokenet sendes som `Authorization: Bearer <token>` i alle kallene nedenfor. Se Altinns [veiledning for systembrukere mot Altinn-apper](https://docs.altinn.studio/nb/altinn-studio/v8/guides/integration/sbs/setup/) for detaljer om hvert steg.
+
+#### Steg for innsending
+
+| Steg | Kall |
+|------|------|
+| 1. Hent kodelister | `GET {app}/api/options/besoksbidrag-kommuner`<br>`GET {app}/api/options/besoksbidrag-terminer` |
+| 2. Opprett skjema | `POST {app}/instances/create` |
+| 3. Hent forhåndsutfylt skjema | `GET {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}` |
+| 4. Lagre utfylt skjema | `PUT {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}` |
+| 5. Valider | `GET {app}/instances/{partyId}/{instanceGuid}/validate` |
+| 6. Send inn | `PUT {app}/instances/{partyId}/{instanceGuid}/process/next` |
+
+**1. Hent kodelister.** Kommunen og terminen må være verdier fra kodelistene. Bruk `value` i skjemaet:
+
+```json
+[{ "value": "958935420", "label": "Oslo kommune" }]
+```
+
+```json
+[{ "value": "2026_T5", "label": "Termin 5 (september/oktober) 2026" }]
+```
+
+**2. Opprett skjema** for virksomheten du rapporterer for:
+
+```
+POST {app}/instances/create
+Content-Type: application/json
+
+{ "instanceOwner": { "organisationNumber": "912345678" } }
+```
+
+Svaret er en instans. Ta vare på `id`, som har formatet `{partyId}/{instanceGuid}`, og `id` til dataelementet med `dataType` lik `FormData`, som er `{dataGuid}`:
+
+```json
+{
+  "id": "50012345/0b5a3c1e-…",
+  "data": [
+    { "id": "f1a568cf-…", "dataType": "FormData" },
+    { "id": "3c9e1d27-…", "dataType": "Virksomhet" }
+  ]
+}
+```
+
+Dataelementet `Virksomhet` inneholder organisasjonsnummeret og navnet til virksomheten, fra Enhetsregisteret. Tjenesten fyller det ut, og det kan ikke endres. Du trenger ikke å gjøre noe med det.
+
+**3. Hent forhåndsutfylt skjema.** Tjenesten fyller selv inn inneværende termin.
+
+**4. Lagre utfylt skjema.** `PUT` erstatter hele skjemaet, så send med alle feltene du vil beholde:
+
+```
+PUT {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}
+Content-Type: application/json
+
+{
+  "Kommune": { "Organisasjonsnummer": "958935420" },
+  "Termin": "2026_T5",
+  "Overnattingsomsetninger": [
+    { "Belop": 80000, "Beskrivelse": "Hotellrom" },
+    { "Belop": 15000, "Beskrivelse": "Hytteutleie" }
+  ]
+}
+```
+
+Du kan lagre så mange ganger du vil før du sender inn.
+
+**5. Valider.** Svaret er en liste med avvik. En tom liste betyr at skjemaet kan sendes inn:
+
+```json
+[
+  {
+    "severity": 1,
+    "field": "Overnattingsomsetninger[1].Beskrivelse",
+    "code": "The Beskrivelse field is required.",
+    "description": "The Beskrivelse field is required.",
+    "source": "DataAnnotations"
+  }
+]
+```
+
+`severity` 1 er feil og hindrer innsending. 2 er advarsel, 3 er informasjon.
+
+**6. Send inn.** Skjemaet går videre til innsending:
+
+```
+PUT {app}/instances/{partyId}/{instanceGuid}/process/next
+```
+
+Har skjemaet feil, svarer tjenesten `409 Conflict` med de samme avvikene i `validationIssues`, og skjemaet sendes ikke inn. Du kan kontrollere at innsendingen er fullført med `GET {app}/instances/{partyId}/{instanceGuid}`. Da er `process.ended` satt.
+
+#### Datamodell
+
+| Felt | Beskrivelse |
+|------|-------------|
+| `Kommune.Organisasjonsnummer` | Kommunens organisasjonsnummer, fra kodelisten `besoksbidrag-kommuner`. Kommunenavn og kommunenummer fylles ut av tjenesten |
+| `Termin` | Terminen det rapporteres for, fra kodelisten `besoksbidrag-terminer` |
+| `Overnattingsomsetninger[]` | Én til 100 rader med `Belop` og `Beskrivelse`. Rapporterer du ett samlet beløp, sender du én rad |
+| `UtregnetBesoksbidrag` | Beregnes av tjenesten ut fra summen av radene. En verdi du sender med, blir overskrevet |
+
+Beløp oppgis i kroner, uten mva., og kan ikke være negative.
+
+#### Feilkoder fra Altinn-API-et
+
+| Status | Beskrivelse |
+|--------|-------------|
+| 400 | Ugyldig forespørsel, for eksempel tom body eller JSON som ikke passer datamodellen |
+| 401 | Mangler eller ugyldig Altinn-token |
+| 403 | Systembrukeren har ikke rett til å rapportere for virksomheten |
+| 409 | Skjemaet har valideringsfeil og kan ikke sendes inn. Se `validationIssues` |
 
 ---
 
