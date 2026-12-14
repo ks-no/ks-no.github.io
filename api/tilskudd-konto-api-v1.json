@@ -39,6 +39,10 @@
     {
       "name": "Query",
       "description": "Endepunkter for å lese Projections fra MongoDB"
+    },
+    {
+      "name": "Tilskuddsportal",
+      "description": "Endepunkter som Tilskuddsportalen bruker"
     }
   ],
   "paths": {
@@ -101,7 +105,8 @@
     "/tilskuddskonto/api/v1/utlysinger/{tilskuddsregisterId}": {
       "get": {
         "tags": [
-          "Query"
+          "Query",
+          "Tilskuddsportal"
         ],
         "operationId": "hentUtlysingOversiktDocument",
         "summary": "Returnerer teknisk UtlysingOversiktDocument (MongoDB read model)",
@@ -382,7 +387,7 @@
           },
           "tilgjengeligTildeling": {
             "$ref": "#/components/schemas/Belop",
-            "description": "Avsatt beløp som ennå ikke er innvilget. Oppgis med to desimaler og punktum som desimalskilletegn.",
+            "description": "Avsatt beløp minus innvilget beløp. Kan være negativt. Oppgis med to desimaler og punktum som desimalskilletegn.",
             "example": "260000.00"
           },
           "valuta": {
@@ -420,7 +425,7 @@
           },
           "soktBelop": {
             "$ref": "#/components/schemas/Belop",
-            "description": "Summen søkeren har søkt om, eller 0.00 uten aktivt søknadsbeløp. Oppgis med to desimaler og punktum som desimalskilletegn.",
+            "description": "Summen søkeren har søkt om. Er 0.00 uten søknadsbeløp, og kan være negativ etter en reversering. Oppgis med to desimaler og punktum som desimalskilletegn.",
             "example": "400000.00"
           },
           "valuta": {
@@ -463,7 +468,7 @@
     },
     "responses": {
       "400BadRequest": {
-        "description": "Ugyldig forespørsel. `errorCode` i svaret angir feilen.",
+        "description": "Ugyldig forespørsel.\n\n- `TILSKUDD-3001`: posteringen mangler et felt posteringstypen krever\n- `TILSKUDD-3002`: en reversert postering mangler reversererId\n- `TILSKUDD-3003`: ugyldig dato i posteringen\n- `TILSKUDD-3004`: posteringen som reverseres, finnes ikke\n- `TILSKUDD-3005`: posteringstypen kan ikke reverseres\n- `TILSKUDD-3008`: det finnes ingen posteringer å reversere\n- `TILSKUDD-3009`: utbetaling uten registrert innvilgning\n- `TILSKUDD-3011`: utbetalingen overstiger gjenstående innvilget beløp\n- `TILSKUDD-3012`: innvilgningen overstiger gjenstående ramme på utlysingen\n- `TILSKUDD-3020`: en path-parameter er ikke en gyldig UUID\n- `TILSKUDD-3021`: beløpet kan ikke leses\n- `TILSKUDD-3022`: beløpet mangler eller er 0\n- `TILSKUDD-3023`: søknaden hører til en annen utlysing\n- `TILSKUDD-3033`: posteringen finnes ikke på aggregatet\n- `TILSKUDD-3037`: den negative innvilgningen ville gjort innvilget beløp på søknaden negativt\n- `TILSKUDD-3038`: den negative utbetalingen ville gjort utbetalt beløp på søknaden negativt\n- `TILSKUDD-3039`: det negative søknadsbeløpet ville gjort summen av søknadsbeløp negativ\n- `TILSKUDD-3040`: den negative innvilgningen ville gjort innvilget beløp på utlysingen negativt\n- `TILSKUDD-3041`: den negative avsetningen ville gjort avsetningen mindre enn innvilget beløp\n- `TILSKUDD-3042`: posteringen er alt reversert",
         "content": {
           "application/json": {
             "schema": {
@@ -503,7 +508,7 @@
         }
       },
       "409Duplicate": {
-        "description": "Allerede mottatt, en avhengig postering mangler eller kontoen ble endret samtidig (prøv igjen etter `Retry-After`).\n\n- `TILSKUDD-3014`: avsetningen mangler\n- `TILSKUDD-3015`: innvilgningen mangler\n- `TILSKUDD-3016`: posteringen som reverseres, mangler\n- `TILSKUDD-3017`: allerede mottatt\n- `TILSKUDD-3043`: kontoen ble endret samtidig",
+        "description": "Allerede mottatt, en avhengig postering mangler eller kontoen ble endret samtidig (prøv igjen etter `Retry-After`).\n\n- `TILSKUDD-3015`: innvilgningen mangler\n- `TILSKUDD-3016`: posteringen som reverseres, mangler\n- `TILSKUDD-3017`: allerede mottatt\n- `TILSKUDD-3043`: kontoen ble endret samtidig",
         "content": {
           "application/json": {
             "schema": {
