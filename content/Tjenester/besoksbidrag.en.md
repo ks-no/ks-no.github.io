@@ -30,7 +30,7 @@ The service offers:
 |-----------|--------|---------|
 | Register API | ✅ Available. May change until 1 December | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
 | Reporting via Altinn (form) | 🚧 Coming | Schema will be published through Altinn |
-| Reporting via API | 🚧 Coming | Not published |
+| Reporting via API | 🚧 Coming | [Preliminary description](#reporting-via-the-altinn-api) |
 
 ## Getting started
 
@@ -91,17 +91,149 @@ curl https://api.fiks.ks.no/besoksbidrag-register/api/v1/municipalities
       "municipalityNumber": "0301",
       "municipalityName": "Oslo kommune",
       "regulationEffectiveDate": "2026-07-01",
+      "usesStandardReporting": true,
       "periods": [
-        { "startDate": "2027-04-15", "endDate": "2027-09-15" }
+        { "startDate": "2027-04-15", "endDate": "2027-09-15", "recurring": true }
       ]
     }
   ]
 }
 ```
 
-### Reporting API and schema
+- `usesStandardReporting` is `true` if accommodation providers report turnover for the municipality through KS Digital's standard solution, using the Altinn form. If it is `false`, the municipality uses another reporting solution.
+- `recurring` is `true` if the period recurs every year. Each year is then returned as a separate period. One-off periods have `recurring` set to `false`.
 
-Not published yet. The schema will come through Altinn, and the API specification for automated reporting will be linked here when ready.
+### Reporting via the Altinn API
+
+> **Preliminary:** The service is not published yet. This describes how submission from your own systems will work, but the data model and details may change before publication.
+
+The reporting form is an Altinn 3 app, `ksdigi/besoksbidrag-virksomhet`. Everything you can do in the form on altinn.no, your system can do through the app's API. The form goes through the same steps, and the same rules apply.
+
+**Base URL per environment** (called `{app}` below):
+
+- **Test (tt02):** `https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet`
+- **Production:** `https://ksdigi.apps.altinn.no/ksdigi/besoksbidrag-virksomhet`
+
+The full API is documented in Swagger at `{app}/swagger`. The data model as JSON Schema is available at `{app}/api/jsonschema/FormData`.
+
+#### Authentication with a system user
+
+Your system reports on behalf of a business with a [system user](https://docs.altinn.studio/en/authorization/guides/system-vendor/) in Altinn:
+
+1. **Register the system** in Altinn's system register, with rights to the resource `app_ksdigi_besoksbidrag-virksomhet`.
+2. **Request a system user** for each business you will report for. The business approves the request in Altinn.
+3. **Get a Maskinporten token** for the system user, with `authorization_details` of type `urn:altinn:systemuser` and the scopes `altinn:instances.read altinn:instances.write`.
+4. **Exchange it for an Altinn token** with `GET https://platform.altinn.no/authentication/api/v1/exchange/maskinporten` (test: `platform.tt02.altinn.no`). The Maskinporten token cannot be used directly against the app.
+
+Send the Altinn token as `Authorization: Bearer <token>` in all the calls below. See Altinn's [guide to system users against Altinn apps](https://docs.altinn.studio/nb/altinn-studio/v8/guides/integration/sbs/setup/) for details on each step.
+
+#### Submission steps
+
+| Step | Call |
+|------|------|
+| 1. Get code lists | `GET {app}/api/options/besoksbidrag-kommuner`<br>`GET {app}/api/options/besoksbidrag-terminer` |
+| 2. Create the form | `POST {app}/instances/create` |
+| 3. Get the prefilled form | `GET {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}` |
+| 4. Save the completed form | `PUT {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}` |
+| 5. Validate | `GET {app}/instances/{partyId}/{instanceGuid}/validate` |
+| 6. Submit | `PUT {app}/instances/{partyId}/{instanceGuid}/process/next` |
+
+**1. Get code lists.** The municipality and the term must be values from the code lists. Use `value` in the form:
+
+```json
+[{ "value": "958935420", "label": "Oslo kommune" }]
+```
+
+```json
+[{ "value": "2026_T5", "label": "Termin 5 (september/oktober) 2026" }]
+```
+
+**2. Create the form** for the business you report for:
+
+```
+POST {app}/instances/create
+Content-Type: application/json
+
+{ "instanceOwner": { "organisationNumber": "912345678" } }
+```
+
+The response is an instance. Keep its `id`, which has the format `{partyId}/{instanceGuid}`, and the `id` of the data element with `dataType` equal to `FormData`, which is `{dataGuid}`:
+
+```json
+{
+  "id": "50012345/0b5a3c1e-…",
+  "data": [
+    { "id": "f1a568cf-…", "dataType": "FormData" },
+    { "id": "3c9e1d27-…", "dataType": "Virksomhet" }
+  ]
+}
+```
+
+The data element `Virksomhet` contains the business's organisation number and name, from the Central Coordinating Register for Legal Entities (Enhetsregisteret). The service fills it in, and it cannot be changed. You do not need to do anything with it.
+
+**3. Get the prefilled form.** The service fills in the current term.
+
+**4. Save the completed form.** `PUT` replaces the whole form, so include every field you want to keep:
+
+```
+PUT {app}/instances/{partyId}/{instanceGuid}/data/{dataGuid}
+Content-Type: application/json
+
+{
+  "Kommune": { "Organisasjonsnummer": "958935420" },
+  "Termin": "2026_T5",
+  "Overnattingsomsetninger": [
+    { "Belop": 80000, "Beskrivelse": "Hotellrom" },
+    { "Belop": 15000, "Beskrivelse": "Hytteutleie" }
+  ]
+}
+```
+
+You can save as many times as you like before submitting.
+
+**5. Validate.** The response is a list of issues. An empty list means the form can be submitted:
+
+```json
+[
+  {
+    "severity": 1,
+    "field": "Overnattingsomsetninger[1].Beskrivelse",
+    "code": "The Beskrivelse field is required.",
+    "description": "The Beskrivelse field is required.",
+    "source": "DataAnnotations"
+  }
+]
+```
+
+`severity` 1 is an error and prevents submission. 2 is a warning, 3 is information.
+
+**6. Submit.** The form moves on to submission:
+
+```
+PUT {app}/instances/{partyId}/{instanceGuid}/process/next
+```
+
+If the form has errors, the service responds with `409 Conflict` and the same issues in `validationIssues`, and the form is not submitted. You can check that the submission is complete with `GET {app}/instances/{partyId}/{instanceGuid}`. Then `process.ended` is set.
+
+#### Data model
+
+| Field | Description |
+|-------|-------------|
+| `Kommune.Organisasjonsnummer` | The municipality's organisation number, from the code list `besoksbidrag-kommuner`. The service fills in the municipality name and number |
+| `Termin` | The term you report for, from the code list `besoksbidrag-terminer` |
+| `Overnattingsomsetninger[]` | One to 100 rows with `Belop` (amount) and `Beskrivelse` (description). If you report one total amount, send one row |
+| `UtregnetBesoksbidrag` | Calculated by the service from the sum of the rows. Any value you send is overwritten |
+
+Amounts are in Norwegian kroner, excluding VAT, and cannot be negative.
+
+#### Error codes from the Altinn API
+
+| Status | Description |
+|--------|-------------|
+| 400 | Invalid request, for example an empty body or JSON that does not match the data model |
+| 401 | Missing or invalid Altinn token |
+| 403 | The system user does not have the right to report for the business |
+| 409 | The form has validation errors and cannot be submitted. See `validationIssues` |
 
 ---
 

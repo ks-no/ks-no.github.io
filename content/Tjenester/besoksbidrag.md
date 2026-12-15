@@ -94,13 +94,17 @@ curl https://api.fiks.ks.no/besoksbidrag-register/api/v1/municipalities
       "municipalityNumber": "0301",
       "municipalityName": "Oslo kommune",
       "regulationEffectiveDate": "2026-07-01",
+      "usesStandardReporting": true,
       "periods": [
-        { "startDate": "2027-04-15", "endDate": "2027-09-15" }
+        { "startDate": "2027-04-15", "endDate": "2027-09-15", "recurring": true }
       ]
     }
   ]
 }
 ```
+
+- `usesStandardReporting` er `true` hvis overnattingstilbydere rapporterer omsetning for kommunen gjennom KS Digitals standardløsning, med Altinn-skjemaet. Er den `false`, bruker kommunen en annen rapporteringsløsning.
+- `recurring` er `true` hvis perioden gjentas hvert år. Hvert år returneres da som en egen periode. Engangsperioder har `recurring` lik `false`.
 
 ### Rapportering via Altinn-API
 
