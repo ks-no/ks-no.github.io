@@ -48,12 +48,12 @@ Alternativt kan du legge inn egne organisasjonsnummer. Du må gjennomføre samme
   * Nå kan du søke opp KS sitt orgnummer: 971032146, når det er gjort kan du trykke 'Neste' og til slutt 'Lagre'
 
 ## SvarInn 
-For å teste SvarInn må dere registrere et organisasjonsnummer i mottakersystemet. 
-* Fordi det kreves at den som legger inn et organisasjonsnummer på et mottakersystem, har tilgang til organisasjonen i Altinn, så må dere finne et fødselsnummer som har tilgang til en organisasjon, og deretter finne organisasjonen som person er knytta mot. Et eksempel på person med en slik tilgang, er daglig leder for en organisasjon, se oppkrift over for å finne slike fødselsnummer i Tenor. 
-* Logg så inn med en bruker som har administrator-rettigheter til en Fiks-organisasjon, enten adminstrator for organisasjonen, SvarUt-tjenesten eller en som kun er administrator for et enkelt mottakersystem: https://forvaltning.fiks.test.ks.no/. Om du ikke har dette, må du ta kontakt med vår brukerstøtte (se 'Tilgang til SvarUt test')
-* For et gitt mottakersystem kan du nå også gi tilgang videre til andre, for eksempel fødselsnummer som har tilgang til organisasjonen i Altinn  
-* Logg inn i SvarUt igjen med fødselsnummer som er knyttet mot Testbruker som har tilgang til organisasjonen i Altinn
-* Nå er du klar for å legge inn organisasjonsnummer på mottakersystemet. 
+For å teste SvarInn må dere registrere et organisasjonsnummer på mottakersystemet. Mottakersystemer settes opp i Fiks forvaltning i test: https://forvaltning.fiks.test.ks.no/. Se [Sette opp et mottakersystem](/tjenester/svarut/motta/#sette-opp-et-mottakersystem) og [Brukerveiledning SvarInn](https://ksdigital.no/tjenestene/svarut-tjenesten/svarinn/brukerveiledning-svarinn/) for stegene.
+* Den som legger inn et organisasjonsnummer på et mottakersystem, må ha tilgang til organisasjonen i Altinn. Finn derfor et fødselsnummer som har tilgang til en organisasjon, og organisasjonen personen er knyttet til. Daglig leder for en organisasjon har slik tilgang, se oppskriften over for å finne slike fødselsnummer i Tenor.
+* Logg inn på https://forvaltning.fiks.test.ks.no/ med en bruker som er Fiks-administrator eller SvarUt- og SvarInn-administrator i Fiks-organisasjonen, eller administrator for mottakersystemet. Har du ikke en slik bruker, ta kontakt med brukerstøtte (se «Tilgang til SvarUt test»).
+* Opprett mottakersystemet om det ikke finnes fra før. Gi så testbrukeren fra Tenor tilgang under fanen «Tilganger» på mottakersystemet.
+* Logg inn på https://forvaltning.fiks.test.ks.no/ igjen med testbrukeren som har tilgang til organisasjonen i Altinn.
+* Legg til organisasjonsnummeret under fanen «Organisasjoner» på mottakersystemet.
 
 Følg samme oppskrift om man tidligere har registrert et ekte organisasjonsnummer på et SvarInn mottakersystem og nå har fått problemer med å sende til dette organisasjonsnummeret i våre test-miljø. 
 Oppdater med nytt organisasjonsnummer på mottakersystem, og så er det klart for å sende forsendelser til dette organisasjonsnummeret i stedet for. 

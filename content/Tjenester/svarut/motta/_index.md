@@ -25,15 +25,21 @@ Vi anbefaler at dere kjører 2–5 som en automatisk jobb som ikke kjøres for o
 Dersom en forsendelse ikke er kvittert ut etter to timer, kommer den med i en e-post om manglende import som sendes til epostene som er lagt til mottakersystemet. E-posten sendes tre ganger om dagen til dem som har tilgang til mottakersystemet.
 
 ## Sette opp et mottakersystem
-NB! Vi er i ferd med å endre hvordan man setter opp et mottakersystem. I Testmiljøet kan man nå sette opp og administrere mottakersystemer selv fra start til slutt via forvaltning.fiks.test.ks.no, inntil videre må man følge oppskriften under for prod. 
 
-Oppsettet gjøres i SvarUt-portalen under [Mottakersystem](https://svarut.ks.no/mottaker/). Steg 1 gjøres av KS Digital. Resten gjør dere selv. 
+Dere oppretter og administrerer mottakersystemer selv i Fiks forvaltning: [forvaltning.fiks.ks.no](https://forvaltning.fiks.ks.no/) for produksjon og [forvaltning.fiks.test.ks.no](https://forvaltning.fiks.test.ks.no/) for test. Velg «Konfigurasjon», deretter tjenesten «Fiks SvarUt og SvarInn» og «SvarInn».
 
-1. **Opprette mottakersystem.** KS Digital oppretter mottakersystemet og gir minst én person tilgang med fødselsnummer. Kontakt [fiks@ksdigital.no](mailto:fiks@ksdigital.no).
-2. **Legge til organisasjoner.** Personen med tilgang legger inn organisasjonsnumrene mottakersystemet skal hente post for. SvarUt sjekker i Altinn at personen har tilgang til organisasjonen. Velg også forsendelsestype og sikkerhetsnivå, se [Adressering](/tjenester/svarut/motta/adressering/).
-3. **Lage servicepassord.** Under fanen «Service» på mottakersystemet. Mottakersystemet bruker id-en og servicepassordet i alle kall.
-4. **Laste opp offentlig nøkkel.** Også under «Service». Krever innlogging på nivå 4. Se [Kryptering](/tjenester/svarut/motta/kryptering/).
-5. **Teste.** Send en forsendelse til et av organisasjonsnumrene, og hent den med [API-et](/tjenester/svarut/motta/api/).
+Brukere med rollen «Fiks-administrator» eller «SvarUt- og SvarInn-administrator» i organisasjonen kan opprette nye mottakersystemer og administrere alle eksisterende. For å legge til en organisasjon i et mottakersystem må man i tillegg ha tilgang til organisasjonen i Altinn, enten som daglig leder eller gjennom tjenesten «SvarInn konfigurasjon».
+
+Stegene i korte trekk:
+
+1. **Opprette mottakersystem.** Gi det et navn som viser hvem som mottar posten, og gjerne hvilket system, og legg inn kontaktadresser.
+2. **Laste opp sertifikat.** Under fanen «Innstillinger». Se [Kryptering](/tjenester/svarut/motta/kryptering/).
+3. **Lage servicepassord.** Også under «Innstillinger». Mottakersystemet bruker brukernavnet og servicepassordet i alle kall.
+4. **Legge til organisasjoner.** Under fanen «Organisasjoner» legger dere inn organisasjonsnumrene mottakersystemet skal hente post for. Sikkerhetsnivå og forsendelsestype er valgfrie filtre, se [Adressering](/tjenester/svarut/motta/adressering/).
+5. **Aktivere mottakersystemet.** Under «Innstillinger», når de andre stegene er fullført.
+6. **Teste.** Send en forsendelse til et av organisasjonsnumrene, og hent den med [API-et](/tjenester/svarut/motta/api/).
+
+Den detaljerte oppskriften, med tilgangsstyring for hvert mottakersystem, finner du i [Brukerveiledning SvarInn](https://ksdigital.no/tjenestene/svarut-tjenesten/svarinn/brukerveiledning-svarinn/) på ksdigital.no.
 
 SvarInn bruker ikke Maskinporten eller Fiks-integrasjon. Det er servicepassordet som gir tilgang.
 

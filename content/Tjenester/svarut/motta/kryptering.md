@@ -20,7 +20,7 @@ På Windows kan du bruke for eksempel [Win32/Win64 OpenSSL](https://slproweb.com
 openssl req -x509 -newkey rsa:2048 -nodes -keyout privatekey.pem -out public.pem -days 99999 -config C:\<installasjonsmappe>\bin\openssl.cfg
 ```
 
-- `public.pem` lastes opp på mottakersystemet i SvarUt, under fanen «Service». Det krever innlogging på nivå 4.
+- `public.pem` lastes opp på mottakersystemet i Fiks forvaltning, under fanen «Innstillinger». Se [Sette opp et mottakersystem](/tjenester/svarut/motta/#sette-opp-et-mottakersystem).
 - `privatekey.pem` blir i systemet som laster ned forsendelsene. Del den ikke med andre.
 
 ## Dekryptere
