@@ -3,7 +3,7 @@
   "info": {
     "title": "min-kommune-data-provider Polling API",
     "version": "v1",
-    "description": "Min kommune henter gjeldende metadata fra dataleverandører, én mottaker\nom gangen. Mottakeren kan ha flere poster. Oppslaget bruker fødselsnummer,\nD-nummer eller organisasjonsnummer.\n\nKlienten bruker metadataene til å opprette eller oppdatere poster.\nEn slettemarkør med `deleted: true` angir at en post er slettet.\n`meldingMetadata` er et JSON-objekt som følger skjemaet angitt i `versjon`.\nLegg skjemaet for nye metadatatyper til i spesifikasjonen.\n\nSe `POLLING-REGLER.md` for krav til oppslag, sletting og gjenoppretting.\nAvtal og innfør regler for autentisering, tilgangskontroll og skille\nmellom kunders data før du bruker API-et.\n",
+    "description": "Min kommune henter gjeldende metadata fra dataleverandører, én mottaker\nom gangen. Mottakeren kan ha flere poster. Oppslaget bruker fødselsnummer,\nD-nummer eller organisasjonsnummer.\n\nKlienten bruker metadataene til å opprette eller oppdatere poster.\nEn slettemarkør med `deleted: true` angir at en post er slettet.\n`meldingMetadata` er et JSON-objekt som følger skjemaet angitt i `versjon`.\nLegg skjemaet for nye metadatatyper til i spesifikasjonen.\n\nAPI-et krever et Maskinporten-token. Se sikkerhetskravene for `maskinporten`\nog README for konfigurasjon og forutsetninger. Avtal tilgang til hver kundes\ndata før bruk. Tokenet identifiserer KS Digital, ikke kunden eller mottakeren.\n\nSe `POLLING-REGLER.md` for krav til oppslag, sletting og gjenoppretting.\n",
     "contact": {
       "name": "Fiks brukerstøtte",
       "url": "https://www.ks.no/fagomrader/digitalisering/utviklingsprosjekter",
@@ -34,6 +34,11 @@
           "description": "Leverandørens avtalte testvert."
         }
       }
+    }
+  ],
+  "security": [
+    {
+      "maskinporten": []
     }
   ],
   "tags": [
@@ -235,6 +240,14 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "maskinporten": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Send et tilgangstoken fra Maskinporten i `Authorization: Bearer <token>`\nved hver forespørsel. KS Digital oppgir det felles scopet og sitt\norganisasjonsnummer før bruk. Scopeverdien er ikke fastsatt i denne\nspesifikasjonen.\n\nLeverandøren skal kontrollere tokenet før tilgang gis:\n- Kontroller signaturen med Maskinportens signeringsnøkler og tillatte algoritmer.\n- Kontroller `iss` mot Maskinporten for riktig miljø og at tokenet ikke er utløpt.\n  Kontroller også `nbf` hvis feltet finnes.\n- Kontroller at `aud` er lik den avtalte audience-verdien for dette API-et\n  og miljøet. Avvis token uten riktig audience.\n- Kontroller at `scope` inneholder det avtalte scopet som en egen verdi.\n- Kontroller at `consumer.authority` er `iso6523-actorid-upis`, og at\n  `consumer.ID` er `0192:` etterfulgt av KS Digitals avtalte organisasjonsnummer.\n- Avvis token som inneholder `supplier`. Delegert tilgang støttes ikke.\n\nKlienten ber om token med API-ets audience som `resource` i JWT-grantet.\nHver integrasjon og hvert miljø skal ha sin egen stabile audience-verdi.\nEt token for ett API skal ikke gi tilgang til et annet API. Avvis ugyldige\ntoken med `401`. Bruk `403` når et gyldig token har `supplier`, eller ikke\nhar nødvendig scope, organisasjon eller tilgang til kundens data.\n"
+      }
+    },
     "headers": {
       "NoStore": {
         "description": "Påkrevd ved status 200. Ikke mellomlagre svaret.",
@@ -3831,7 +3844,7 @@
         "description": "META-0003. Autentisering mangler eller er ugyldig.\n",
         "headers": {
           "WWW-Authenticate": {
-            "description": "Påkrevd. Angir kravet til autentisering i den avtalte sikkerhetsprofilen.",
+            "description": "Påkrevd. Angir `Bearer` som autentiseringsmetode.",
             "required": true,
             "schema": {
               "type": "string",
@@ -3848,7 +3861,7 @@
         }
       },
       "Forbidden": {
-        "description": "`META-0004`. Klienten er autentisert, men har ikke tilgang til\nmottakeren eller tilgangskonteksten. Avvis forespørselen uten å røpe\nom mottakeren finnes eller har poster. Ikke endre lagret `changeId`.\n",
+        "description": "`META-0004`. Tokenet er gyldig, men har ikke nødvendig scope eller\norganisasjon, har `supplier`, eller har ikke tilgang til mottakeren eller\ntilgangskonteksten. Avvis forespørselen uten å røpe om mottakeren finnes\neller har poster. Ikke endre lagret `changeId`.\n",
         "content": {
           "application/json": {
             "schema": {
