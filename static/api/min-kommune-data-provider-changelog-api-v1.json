@@ -1,0 +1,3879 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "min-kommune-data-provider Changelog API",
+    "version": "v1",
+    "description": "Min kommune henter endringer i metadata fra leverandørens logg uten å\nsende mottakerens identifikator. Leverandøren legger til oppføringer uten\nå endre tidligere oppføringer.\n\nOppføringer for opprettelse og oppdatering har `eksponertFor` og\n`meldingMetadata`. En slettemarkør har `deleted: true` og ingen av disse\nfeltene. `meldingMetadata` følger skjemaet angitt i `versjon`. Legg\nskjemaet for nye metadatatyper til i spesifikasjonen.\n\nAPI-et er ikke offentlig selv om spesifikasjonen mangler `securitySchemes`.\nAvtal og innfør regler for autentisering, tilgangskontroll og skille\nmellom kunders data før du bruker API-et.\n",
+    "contact": {
+      "name": "Fiks brukerstøtte",
+      "url": "https://www.ks.no/fagomrader/digitalisering/utviklingsprosjekter",
+      "email": "fiks@ksdigital.no"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{hostname}",
+      "description": "Produksjon. Bruk leverandørens avtalte vert.",
+      "variables": {
+        "hostname": {
+          "default": "api.provider.example",
+          "description": "Leverandørens avtalte produksjonsvert."
+        }
+      }
+    },
+    {
+      "url": "https://{hostname}",
+      "description": "Test. Bruk leverandørens avtalte vert.",
+      "variables": {
+        "hostname": {
+          "default": "api.test.provider.example",
+          "description": "Leverandørens avtalte testvert."
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "changelog",
+      "description": "Endringer i metadata, i loggens rekkefølge"
+    }
+  ],
+  "paths": {
+    "/api/v1/metadata/changes": {
+      "get": {
+        "tags": [
+          "changelog"
+        ],
+        "operationId": "getMetadataChangelog",
+        "summary": "Hent endringer etter en posisjon i loggen",
+        "description": "Henter oppføringer med `changeId` høyere enn `afterChangeId`.\nUten `afterChangeId` starter oppslaget ved `0`, starten av loggen.\nDet er ikke nødvendigvis starten av historikken som er lagret.\nAPI-et svarer med `410` hvis nødvendig historikk er slettet.\nForespørselen har ingen kropp eller mottakerfilter. Ukjente eller\ngjentatte URL-parametre gir `400`.\n\n**Leverandøren:** Sorter etter `changeId`, laveste først. Velg de første `pageSize`\noppføringene, eller alle hvis det er færre. Ta med resten av gruppen\nmed samme `changeId` som den siste valgte oppføringen. Ikke hopp over\noppføringer. Stopp etter gruppen. Det er ingen fast grense for hvor\nmange oppføringer siden kan ha. Svar med en feil hvis API-et ikke kan\nlevere hele gruppen. Ikke gi et ufullstendig resultat eller en høyere\nposisjon.\n\nNye endringer skal ha høyere `changeId` enn posisjonene som allerede\ner synlige i samme tilgangskontekst. Gjør alle oppføringer med samme\n`changeId` tilgjengelige samtidig. Gi dem på samme side. Kravene\ngjelder også ved forsinkede transaksjoner, justering av klokken og\nomstart. Klokkeslett alene er ikke nok. Det er heller ikke nok å\ntildele sekvensnummer før transaksjonen er bekreftet.\n\nBehold innhold og rekkefølge i tidligere oppføringer så lenge\nhistorikken er lagret. Gi hver endring av samme post som en egen\noppføring. Opprettelser og oppdateringer har hele `meldingMetadata`.\nSlettemarkører har `deleted: true`. Hvert svar er en ny side.\nNye oppføringer kan bli synlige mellom forespørsler eller ved nye forsøk.\n\n**Klienten:** Ikke forkast oppføringer bare fordi de har samme\n`changeId`. Behandle hele siden slik at resultatet ikke går tapt ved avbrudd.\nLagre deretter `nextChangeId`, som er `changeId` for siste oppføring.\nBruk verdien som `afterChangeId` i neste forespørsel. Når `changes`\ner tom, er `nextChangeId` lik `afterChangeId` eller `0` hvis du ikke\nsendte parameteren. Vent da til neste pollingrunde.\n\nVed oppstart eller utløpt historikk trenger du en logg som\ninneholder alle relevante opprettelser, eller en avtalt oversikt\nover gjeldende poster med en tilhørende posisjon i loggen.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AfterChangeId"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endringer og posisjonen for neste forespørsel.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangelogResponse"
+                },
+                "examples": {
+                  "sequence": {
+                    "summary": "Endringer etter posisjon 40. Neste forespørsel bruker 42.",
+                    "value": {
+                      "changes": [
+                        {
+                          "changeId": 41,
+                          "meldingId": "5086321f-5063-5d64-a825-a6838d8b2517",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "eksponertFor": {
+                            "identifikatorType": "FODSELSNUMMER",
+                            "verdi": "00000000000"
+                          },
+                          "versjon": "FAKTURA_V1",
+                          "meldingMetadata": {
+                            "tittel": "Eksempelfaktura",
+                            "fakturaDato": "2026-11-01",
+                            "forfallDato": "2026-12-01",
+                            "fakturaMottaker": "Eksempelmottaker",
+                            "betalesTil": "Eksempelkommune",
+                            "belop": 100,
+                            "status": "IKKE_BETALT"
+                          }
+                        },
+                        {
+                          "changeId": 42,
+                          "meldingId": "2b8a52a3-b982-5b58-b750-163791f4889a",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "eksponertFor": {
+                            "identifikatorType": "ORGANISASJONSNUMMER",
+                            "verdi": "000000000"
+                          },
+                          "versjon": "FAKTURA_V1",
+                          "meldingMetadata": {
+                            "tittel": "Eksempelfaktura",
+                            "fakturaDato": "2026-11-01",
+                            "forfallDato": "2026-12-01",
+                            "fakturaMottaker": "Eksempelmottaker",
+                            "betalesTil": "Eksempelkommune",
+                            "belop": 100,
+                            "status": "IKKE_BETALT"
+                          }
+                        }
+                      ],
+                      "nextChangeId": 42
+                    }
+                  },
+                  "timestampFirstPage": {
+                    "summary": "pageSize 1 gir to oppføringer med samme changeId",
+                    "value": {
+                      "changes": [
+                        {
+                          "changeId": 1700000000000,
+                          "meldingId": "5086321f-5063-5d64-a825-a6838d8b2517",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "eksponertFor": {
+                            "identifikatorType": "FODSELSNUMMER",
+                            "verdi": "00000000000"
+                          },
+                          "versjon": "FAKTURA_V1",
+                          "meldingMetadata": {
+                            "tittel": "Eksempelfaktura",
+                            "fakturaDato": "2026-11-01",
+                            "forfallDato": "2026-12-01",
+                            "fakturaMottaker": "Eksempelmottaker",
+                            "betalesTil": "Eksempelkommune",
+                            "belop": 100,
+                            "status": "IKKE_BETALT"
+                          }
+                        },
+                        {
+                          "changeId": 1700000000000,
+                          "meldingId": "2b8a52a3-b982-5b58-b750-163791f4889a",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "eksponertFor": {
+                            "identifikatorType": "ORGANISASJONSNUMMER",
+                            "verdi": "000000000"
+                          },
+                          "versjon": "FAKTURA_V1",
+                          "meldingMetadata": {
+                            "tittel": "Eksempelfaktura",
+                            "fakturaDato": "2026-11-01",
+                            "forfallDato": "2026-12-01",
+                            "fakturaMottaker": "Eksempelmottaker",
+                            "betalesTil": "Eksempelkommune",
+                            "belop": 100,
+                            "status": "IKKE_BETALT"
+                          }
+                        }
+                      ],
+                      "nextChangeId": 1700000000000
+                    }
+                  },
+                  "timestampLastPage": {
+                    "summary": "Neste respons etter posisjon 1700000000000",
+                    "value": {
+                      "changes": [
+                        {
+                          "changeId": 1700000000001,
+                          "meldingId": "4f29c9ef-66dc-50db-8fe1-79886bcd5ef6",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "eksponertFor": {
+                            "identifikatorType": "FODSELSNUMMER",
+                            "verdi": "00000000000"
+                          },
+                          "versjon": "FAKTURA_V1",
+                          "meldingMetadata": {
+                            "tittel": "Eksempelfaktura",
+                            "fakturaDato": "2026-11-01",
+                            "forfallDato": "2026-12-01",
+                            "fakturaMottaker": "Eksempelmottaker",
+                            "betalesTil": "Eksempelkommune",
+                            "belop": 100,
+                            "status": "IKKE_BETALT"
+                          }
+                        }
+                      ],
+                      "nextChangeId": 1700000000001
+                    }
+                  },
+                  "empty": {
+                    "summary": "Ingen nye endringer etter lagret posisjon 42",
+                    "value": {
+                      "changes": [],
+                      "nextChangeId": 42
+                    }
+                  },
+                  "deletedInvoice": {
+                    "summary": "Sletting av en tidligere indeksert faktura",
+                    "value": {
+                      "changes": [
+                        {
+                          "changeId": 43,
+                          "meldingId": "5086321f-5063-5d64-a825-a6838d8b2517",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "versjon": "FAKTURA_V1",
+                          "deleted": true
+                        }
+                      ],
+                      "nextChangeId": 43
+                    }
+                  },
+                  "deletedMappe": {
+                    "summary": "Sletting av en tidligere indeksert mappe",
+                    "value": {
+                      "changes": [
+                        {
+                          "changeId": 44,
+                          "meldingId": "4f29c9ef-66dc-50db-8fe1-79886bcd5ef6",
+                          "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
+                          "versjon": "MAPPE_V1",
+                          "deleted": true
+                        }
+                      ],
+                      "nextChangeId": 44
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "AfterChangeId": {
+        "name": "afterChangeId",
+        "in": "query",
+        "required": false,
+        "description": "Lagret posisjon fra forrige side du behandlet. API-et gir oppføringer\nmed høyere `changeId`. `0` er starten av loggen. API-et svarer med\n`400` hvis posisjonen er høyere enn den siste publiserte posisjonen.\nHvis nødvendig historikk er slettet, svarer API-et med `410`.\n",
+        "schema": {
+          "$ref": "#/components/schemas/ChangeId",
+          "default": 0
+        },
+        "example": 40
+      },
+      "PageSize": {
+        "name": "pageSize",
+        "in": "query",
+        "required": false,
+        "description": "Ønsket antall oppføringer per side (1–1000, standard 100).\nHele gruppen med siste `changeId` er med, også ved over 1000 oppføringer.\n",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 100
+        },
+        "example": 100
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "description": "Påkrevd ved status 200. Ikke mellomlagre svaret.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "no-store"
+        }
+      },
+      "RetryAfter": {
+        "description": "Påkrevd ved status 429 og 503. Vent minst så mange hele sekunder\nfør du prøver på nytt.\n",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]+$",
+          "examples": [
+            "30"
+          ]
+        }
+      }
+    },
+    "schemas": {
+      "ChangeId": {
+        "type": "integer",
+        "format": "int64",
+        "minimum": 0,
+        "maximum": 9223372036854776000,
+        "description": "Posisjon i loggen som et ikke-negativt 64-biters heltall (`int64`).\n`0` er startposisjonen. Oppføringer har en verdi over `0`.\nAvtal type og enhet for hver logg. Bruk et sekvensnummer eller\ntidsstempel som heltall, ikke en dato som tekst eller et flyttall.\n\nVerdien kan være større enn `2^53-1`. JavaScript-typen `Number` kan\nikke representere alle verdiene nøyaktig. Bruk en JSON-parser som\nbevarer `int64`. Send verdien i URL-parameteren uten avrunding.\n\nGi alle oppføringer med samme `changeId` samlet. Oppføringer som blir\ntilgjengelige senere, skal ha høyere `changeId`. Ikke nullstill\nloggen. Ikke legg oppføringer til en gruppe som allerede er publisert.\n",
+        "examples": [
+          42,
+          1700000000000,
+          9223372036854776000
+        ]
+      },
+      "ChangelogEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Oppføring for én opprettelse, oppdatering eller sletting.\nOppføringen endres ikke. Flere oppføringer kan ha samme `changeId`.\n",
+        "required": [
+          "changeId",
+          "meldingId",
+          "fiksOrganisasjonId",
+          "versjon"
+        ],
+        "properties": {
+          "changeId": {
+            "$ref": "#/components/schemas/ChangeId",
+            "minimum": 1,
+            "description": "Posisjonen der leverandøren publiserte endringen, ikke ID-en til\nkildeposten eller `meldingId` i Innsyn. Flere oppføringer kan ha\nsamme posisjon, for eksempel ved like tidsstempler. Gi hele\ngruppen på samme side.\n"
+          },
+          "meldingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Globalt unik UUID for en kildepost og én mottaker. Bruk en egen ID\nfor hver mottaker. Behold ID-en ved oppdatering, sletting,\ngjenoppretting og gjentatt levering. Behold også\n`fiksOrganisasjonId` og meldingstype for samme ID.\n"
+          },
+          "fiksOrganisasjonId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID for Fiks-organisasjonen som har ansvar for indekseringen.\nDette er ikke mottakerens organisasjonsnummer.\n"
+          },
+          "eksponertFor": {
+            "$ref": "#/components/schemas/EksponertFor",
+            "description": "Mottakeren i formatet til Index API v2. Utelat feltet ved sletting.\n"
+          },
+          "deleted": {
+            "type": "boolean",
+            "default": false,
+            "description": "`true` angir sletting. `false` eller utelatt felt angir opprettelse\neller oppdatering. Alle støttede metadatatyper kan slettes.\nBruk samme `meldingId` og `fiksOrganisasjonId` som i den indekserte\nposten. Utelat `eksponertFor` og `meldingMetadata` ved sletting.\n"
+          },
+          "versjon": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Metadatatype og versjon, som angir hvilket skjema posten følger.\nBruk samme verdi i `versjon` i Index API. Andre verdier enn dem\npå listen er tillatt. Index API må støtte verdien før indeksering.\n",
+            "anyOf": [
+              {
+                "enum": [
+                  "FAKTURA_V1",
+                  "MAPPE_V1",
+                  "JOURNALPOST_V1",
+                  "BARNEVERN_MAPPE_V1",
+                  "BARNEVERN_JOURNALPOST_V1",
+                  "INNSENDT_SKJEMA_V1",
+                  "SKJEMAKLADD_V1"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "meldingMetadata": {
+            "$ref": "#/components/schemas/DomainMetadata",
+            "description": "Alle metadata for posten, som et JSON-objekt. Følg skjemaet\nsom `versjon` angir. Gjør objektet om til JSON i UTF-8. Kod\nteksten med Base64 før du sender den til Index API v2.\nObjektet erstatter hele `meldingMetadata` for samme `meldingId`.\nUtelat feltet ved sletting.\n"
+          }
+        },
+        "oneOf": [
+          {
+            "description": "Opprettelse eller oppdatering.",
+            "required": [
+              "eksponertFor",
+              "meldingMetadata"
+            ],
+            "properties": {
+              "deleted": {
+                "const": false
+              }
+            }
+          },
+          {
+            "description": "Sletting for alle støttede metadatatyper",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "const": true
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "eksponertFor"
+                  ]
+                },
+                {
+                  "required": [
+                    "meldingMetadata"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "EksponertFor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Mottakerens identifikator i formatet til Innsyn Index API v2",
+        "required": [
+          "identifikatorType",
+          "verdi"
+        ],
+        "properties": {
+          "identifikatorType": {
+            "type": "string",
+            "description": "Type identifikator fra Index API v2. Send D-numre med\n`FODSELSNUMMER`. API-et behandler dem som fødselsnumre.\n",
+            "enum": [
+              "ORGANISASJONSNUMMER",
+              "FODSELSNUMMER",
+              "MATRIKKELNUMMER",
+              "OFFENTLIG"
+            ]
+          },
+          "verdi": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Mottakerens identifikator som tekststreng"
+          }
+        }
+      },
+      "DomainMetadata": {
+        "description": "`versjon` angir hvilket av de publiserte skjemaene metadataene følger.\nSkjemaene bruker JSON Schema 2019-09 og har egne relative referanser.\n",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/faktura.v1"
+          },
+          {
+            "$ref": "#/components/schemas/mappe.v1"
+          },
+          {
+            "$ref": "#/components/schemas/mappe.v1-2"
+          },
+          {
+            "$ref": "#/components/schemas/journalpost.v1"
+          },
+          {
+            "$ref": "#/components/schemas/journalpost.v1-2"
+          },
+          {
+            "$ref": "#/components/schemas/innsendt.skjema.v1"
+          },
+          {
+            "$ref": "#/components/schemas/skjema.kladd.v1"
+          }
+        ]
+      },
+      "ChangelogResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Én side med endringer og posisjonen for neste forespørsel",
+        "required": [
+          "changes",
+          "nextChangeId"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "description": "Endringer etter `afterChangeId`, med laveste `changeId` først.\nHele gruppen med siste `changeId` er med, også ved over\n`pageSize` eller 1000 oppføringer. Behold rekkefølgen mellom\noppføringer med lik `changeId`. En tom liste betyr at ingen\nflere endringer er tilgjengelige nå.\n",
+            "items": {
+              "$ref": "#/components/schemas/ChangelogEntry"
+            }
+          },
+          "nextChangeId": {
+            "$ref": "#/components/schemas/ChangeId",
+            "description": "`changeId` for den siste oppføringen. Hvis `changes` er tom, bruker\nAPI-et `afterChangeId` eller `0` hvis du ikke sendte parameteren.\nBehandle hele siden slik at resultatet ikke går tapt ved avbrudd.\nLagre deretter verdien. Bruk den som `afterChangeId` i neste\nforespørsel.\n"
+          }
+        }
+      },
+      "FiksErrorMessage": {
+        "type": "object",
+        "description": "Lokal kopi av `ErrorMessage` fra Fiks. Feltet `originalPath` bruker\nOpenAPI 3.1-format for tekststreng eller `null`.\n",
+        "externalDocs": {
+          "description": "Kilde til feilmodellen. Skjemaet har ingen avhengighet til kilden.",
+          "url": "https://developers.fiks.ks.no/api/fiks-common.json#/components/schemas/ErrorMessage"
+        },
+        "properties": {
+          "timestamp": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tidspunkt for feilen, i millisekunder siden Unix-epoken"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP-statuskode."
+          },
+          "error": {
+            "type": "string",
+            "description": "Standardtekst for HTTP-statuskoden."
+          },
+          "errorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unik ID for feilen, til bruk ved sporing"
+          },
+          "path": {
+            "type": "string",
+            "description": "URL-stien der feilen oppsto"
+          },
+          "originalPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opprinnelig URL-sti før intern feilhåndtering. Feltet kan være null eller utelatt."
+          },
+          "message": {
+            "type": "string",
+            "description": "Forklaring av feilen i tekst"
+          },
+          "errorCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{1,10}-[0-9]{4}$",
+            "description": "Feilkode med prefiks for tjenesten og fire sifre"
+          },
+          "errorJson": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Eldre feilinformasjon i JSON. Bruk errorDetails i nye tjenester."
+          },
+          "errorDetails": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Maskinlesbare detaljer for feilkoden i errorCode"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "description": "Felles Fiks-feil. Ikke legg inn metadata eller personidentifikatorer i feilsvaret.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FiksErrorMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "message",
+              "errorCode"
+            ],
+            "properties": {
+              "status": {
+                "type": "integer",
+                "description": "Samme statuskode som i HTTP-svaret",
+                "enum": [
+                  400,
+                  401,
+                  403,
+                  410,
+                  500,
+                  503
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Forklaring av feilen uten sensitive verdier"
+              },
+              "errorCode": {
+                "type": "string",
+                "description": "- `CHANGE-0001`: Ugyldig forespørsel\n- `CHANGE-0002`: Manglende eller ugyldig autentisering\n- `CHANGE-0003`: Ingen tilgang\n- `CHANGE-0005`: Nødvendig historikk mangler\n- `CHANGE-0007`: Intern feil\n- `CHANGE-0008`: Midlertidig utilgjengelig\n",
+                "enum": [
+                  "CHANGE-0001",
+                  "CHANGE-0002",
+                  "CHANGE-0003",
+                  "CHANGE-0005",
+                  "CHANGE-0007",
+                  "CHANGE-0008"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "string.nullable.not.blank": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/string.nullable.not.blank.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "String Nullable Not Blank",
+        "description": "Streng som ikke består av kun whitespace characters, men kan være null",
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": ".*\\S.*"
+      },
+      "string.not.blank": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/string.not.blank.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "String Not Blank",
+        "description": "Streng som ikke består av kun whitespace characters",
+        "type": "string",
+        "pattern": ".*\\S.*"
+      },
+      "adresse.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/adresse.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Adresse V1",
+        "description": "En postadresse",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "navn": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Navn"
+          },
+          "adresselinje1": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Første adresselinje"
+          },
+          "adresselinje2": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Andre adresselinje"
+          },
+          "adresselinje3": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Tredje adresselinje"
+          },
+          "poststed": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Poststed"
+          },
+          "postnummer": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Postnummer"
+          },
+          "land": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Land"
+          }
+        }
+      },
+      "FakturastatusV1": {
+        "enum": [
+          "BETALT",
+          "IKKE_BETALT",
+          "INKASSOVARSEL",
+          "SENDT_INKASSO"
+        ]
+      },
+      "FakturaLenkeV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Tittel og url for lenke",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "url"
+        ],
+        "properties": {
+          "tittel": {
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "FakturaForsendelseskanalV1": {
+        "enum": [
+          "AVTALEGIRO",
+          "EFAKTURA",
+          "POST",
+          "EPOST",
+          "DIGIPOST",
+          "EBOKS",
+          null
+        ]
+      },
+      "FakturaPdfV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Url for PDF-faktura",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "tittel": {
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "HistoriskFakturaV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "En tidligere faktura som har blitt erstattet",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "url"
+        ],
+        "properties": {
+          "tittel": {
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "fakturaDato": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Fakturadato på ISO 8601-format, YYYY-MM-DD",
+            "examples": [
+              "2020-01-01",
+              "2100-12-31"
+            ]
+          }
+        }
+      },
+      "FakturaVedleggV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Tittel og url for PDF-vedlegg",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "url"
+        ],
+        "properties": {
+          "tittel": {
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "FakturaKontaktinformasjonV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Kontaktinformasjon",
+        "additionalProperties": false,
+        "properties": {
+          "navn": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Deprecated. Bruk navn i adresse."
+          },
+          "telefonnummer": {
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "epost": {
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "fritekst": {
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "adresse": {
+            "$ref": "#/components/schemas/adresse.v1"
+          }
+        }
+      },
+      "korrelasjon.id": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/korrelasjon.id.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Korrelasjonsid",
+        "description": "Id for å sette denne meldingen i sammenheng med andre indekserte meldinger",
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[A-Za-z0-9\\-]+$",
+        "examples": [
+          "6fd478cc-d91d-4062-aecd-598649f7a38c"
+        ]
+      },
+      "meldingtype": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/meldingtype.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Meldingstype",
+        "enum": [
+          "faktura",
+          "mappe",
+          "journalpost",
+          "innsendtskjema",
+          "skjemakladd"
+        ]
+      },
+      "forelder": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/forelder.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Forelder",
+        "description": "Definerer en annen indeksert melding som forelder til denne meldingen",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "meldingId",
+          "type"
+        ],
+        "properties": {
+          "meldingId": {
+            "description": "Spesifiser et foreldre-dokument",
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "Meldingstype",
+            "$ref": "#/components/schemas/meldingtype"
+          }
+        }
+      },
+      "faktura.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/faktura.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Faktura V1",
+        "description": "Melding som beskriver en faktura",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "fakturaDato",
+          "forfallDato",
+          "fakturaMottaker",
+          "betalesTil",
+          "belop",
+          "status"
+        ],
+        "definitions": {
+          "FakturaPdfV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Url for PDF-faktura",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "tittel": {
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "url": {
+                "$ref": "#/components/schemas/string.not.blank"
+              }
+            }
+          },
+          "FakturaVedleggV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Tittel og url for PDF-vedlegg",
+            "additionalProperties": false,
+            "required": [
+              "tittel",
+              "url"
+            ],
+            "properties": {
+              "tittel": {
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "url": {
+                "$ref": "#/components/schemas/string.not.blank"
+              }
+            }
+          },
+          "HistoriskFakturaV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "En tidligere faktura som har blitt erstattet",
+            "additionalProperties": false,
+            "required": [
+              "tittel",
+              "url"
+            ],
+            "properties": {
+              "tittel": {
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "url": {
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "fakturaDato": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "Fakturadato på ISO 8601-format, YYYY-MM-DD",
+                "examples": [
+                  "2020-01-01",
+                  "2100-12-31"
+                ]
+              }
+            }
+          },
+          "FakturaLenkeV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Tittel og url for lenke",
+            "additionalProperties": false,
+            "required": [
+              "tittel",
+              "url"
+            ],
+            "properties": {
+              "tittel": {
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "url": {
+                "$ref": "#/components/schemas/string.not.blank"
+              }
+            }
+          },
+          "FakturastatusV1": {
+            "enum": [
+              "BETALT",
+              "IKKE_BETALT",
+              "INKASSOVARSEL",
+              "SENDT_INKASSO"
+            ]
+          },
+          "FakturaForsendelseskanalV1": {
+            "enum": [
+              "AVTALEGIRO",
+              "EFAKTURA",
+              "POST",
+              "EPOST",
+              "DIGIPOST",
+              "EBOKS",
+              null
+            ]
+          },
+          "FakturaKontaktinformasjonV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Kontaktinformasjon",
+            "additionalProperties": false,
+            "properties": {
+              "navn": {
+                "$ref": "#/components/schemas/string.nullable.not.blank",
+                "description": "Deprecated. Bruk navn i adresse."
+              },
+              "telefonnummer": {
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "epost": {
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "fritekst": {
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "adresse": {
+                "$ref": "#/components/schemas/adresse.v1"
+              }
+            }
+          }
+        },
+        "properties": {
+          "tittel": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Forklarende navn på faktura",
+            "examples": [
+              "Barnehage og SFO",
+              "Kommunale avgifter 1. kvartal 2020"
+            ]
+          },
+          "fakturaDato": {
+            "type": "string",
+            "format": "date",
+            "description": "Dato på ISO 8601-format, YYYY-MM-DD",
+            "examples": [
+              "2020-01-01",
+              "2100-12-31"
+            ]
+          },
+          "forfallDato": {
+            "type": "string",
+            "format": "date",
+            "description": "Dato på ISO 8601-format, YYYY-MM-DD",
+            "examples": [
+              "2020-01-01",
+              "2100-12-31"
+            ]
+          },
+          "status": {
+            "description": "Status for faktura",
+            "$ref": "#/components/schemas/FakturastatusV1"
+          },
+          "kanBetales": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Markerer at fakturaen kan betales. Eksempler på fakturaer som ikke kan betales: Fakturaer som er betalt; Fakturaer som er korrigert til verdi som er 0; Faktura som er sendt til ekstern aktør",
+            "examples": [
+              true,
+              false
+            ]
+          },
+          "korrigert": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Markerer at fakturaen har blitt korrigert. Dette kan f.eks. være fordi det var en feil i original faktura eller en faktura er delbetalt og oppdatert",
+            "examples": [
+              true,
+              false
+            ]
+          },
+          "sendtTilEkstern": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Marker at fakturaen er sendt til ekstern håndtering. F.eks. dersom ekstern aktør tar seg av inkassovarsel eller innkreving av inkassokrav",
+            "examples": [
+              true,
+              false
+            ]
+          },
+          "eksternLenke": {
+            "description": "Lenke til ekstern behandler, vises dersom sendtTilEkstern er true",
+            "$ref": "#/components/schemas/FakturaLenkeV1"
+          },
+          "beskrivelse": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Fritekst til å informere om endringer i faktura, eller om videre saksgang etc.",
+            "examples": [
+              "Kredittnota for kanselert ordre",
+              "Faktura er utløpt og sendt til Lindorf for videre behandling. Vennligst kontakt Lindorf for videre saksgang"
+            ]
+          },
+          "fakturaMottaker": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Navn på mottaker av fakturaen",
+            "examples": [
+              "Ola Nordmann"
+            ]
+          },
+          "betalesTil": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Navn på mottaker av betalingen"
+          },
+          "belop": {
+            "type": "number",
+            "description": "Originalt fakturabeløp uten gebyrer",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "innbetaltBelop": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Innbetalt beløp",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "gebyr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Purregebyr som kommer i tillegg til originalt fakturabeløp",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "renter": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Renter som kommer i tillegg til originalt fakturabeløp",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "andreOmkostninger": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Omkostninger utenom gebyr og renter, som kommer i tillegg til originalt fakturabeløp",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "totalbelop": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Totalbeløp med originalt fakturabeløp og omkostninger",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "utestaendeBelop": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Utestående beløp på fakturaen dersom den er delvis betalt",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "kreditertBelop": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Beløp som har blitt kreditert",
+            "examples": [
+              1032,
+              50.8,
+              172.38
+            ]
+          },
+          "kontonummer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+$",
+            "description": "Kontonummeret fakturaen skal betales til",
+            "examples": [
+              "521000539187"
+            ]
+          },
+          "kid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+$",
+            "description": "KID-nummer for fakturaen",
+            "examples": [
+              "1843453108003525"
+            ]
+          },
+          "fakturanummer": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Fakturanummer for fakturaen"
+          },
+          "forsendelseskanal": {
+            "description": "Kanalen fakturaen ble levert gjennom",
+            "$ref": "#/components/schemas/FakturaForsendelseskanalV1"
+          },
+          "faktura": {
+            "description": "Gjeldende faktura",
+            "$ref": "#/components/schemas/FakturaPdfV1"
+          },
+          "fakturahistorikk": {
+            "description": "Liste med fakturaer som har blitt erstattet",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HistoriskFakturaV1"
+            }
+          },
+          "vedlegg": {
+            "description": "Liste med lenker til ekstra PDFer for faktura",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FakturaVedleggV1"
+            }
+          },
+          "lenker": {
+            "description": "Liste med lenker",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FakturaLenkeV1"
+            }
+          },
+          "kontaktinformasjon": {
+            "description": "Kontaktinformasjon for fakturaavsender",
+            "$ref": "#/components/schemas/FakturaKontaktinformasjonV1"
+          },
+          "kontaktinformasjonInkasso": {
+            "description": "Kontaktinformasjon for inkassoselskap",
+            "$ref": "#/components/schemas/FakturaKontaktinformasjonV1"
+          },
+          "korrelasjonId": {
+            "$ref": "#/components/schemas/korrelasjon.id"
+          },
+          "forelder": {
+            "$ref": "#/components/schemas/forelder"
+          }
+        }
+      },
+      "int64": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/int64.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Int64",
+        "description": "64-bits integer",
+        "type": "integer",
+        "format": "int64",
+        "minimum": -9223372036854776000,
+        "maximum": 9223372036854776000
+      },
+      "matrikkel.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/matrikkel.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Matrikkel V1",
+        "description": "Informasjon om matrikkel",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kommunenummer": {
+            "description": "Kommunenummer til eiendommen",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}$"
+          },
+          "gardsnummer": {
+            "description": "Gardsnummer til eiendommen",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{1,6}$"
+          },
+          "bruksnummer": {
+            "description": "Bruksnummer til eiendommen",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{1,6}$"
+          },
+          "festenummer": {
+            "description": "Festenummer til eiendommen",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{1,6}$"
+          },
+          "seksjonsnummer": {
+            "description": "Seksjonsnummer til eiendommen",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{1,6}$"
+          },
+          "matrikkelId": {
+            "description": "Unik Id til eiendommen",
+            "$ref": "#/components/schemas/int64"
+          }
+        }
+      },
+      "mappeadresse.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/mappeadresse.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "MappeAdresse V1",
+        "description": "En adresse",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "adresselinje1": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Første adresselinje"
+          },
+          "adresselinje2": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Andre adresselinje"
+          },
+          "adresselinje3": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Tredje adresselinje"
+          },
+          "poststed": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Poststed"
+          },
+          "postnummer": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Postnummer"
+          },
+          "land": {
+            "$ref": "#/components/schemas/string.nullable.not.blank",
+            "description": "Land"
+          }
+        }
+      },
+      "string.nullable": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/string.nullable.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "String Nullable",
+        "description": "Streng som også kan være null",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "int32.nullable": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/int32.nullable.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Int32 Nullable",
+        "description": "32-bits integer som også kan være null",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": -2147483648,
+        "maximum": 2147483647
+      },
+      "part.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/part.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Part V1",
+        "description": "Part i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "rolle",
+          "navn"
+        ],
+        "properties": {
+          "type": {
+            "description": "Partens type",
+            "enum": [
+              "ORGANISASJON",
+              "PERSON"
+            ]
+          },
+          "rolle": {
+            "description": "Angivelse av rollen til parten",
+            "$ref": "#/components/schemas/string.not.blank",
+            "examples": [
+              "Eier",
+              "Søker",
+              "Tiltakshaver",
+              "Nabo",
+              "Far",
+              "Barn"
+            ]
+          },
+          "id": {
+            "description": "Organisasjonsnummer eller fødselsnummer for part",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "navn": {
+            "description": "Navn på virksomhet eller person som er part",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "adresse": {
+            "description": "Adresse for en part",
+            "$ref": "#/components/schemas/mappeadresse.v1"
+          },
+          "epost": {
+            "description": "Epost for en part",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "telefonnummer": {
+            "description": "Telefonnummer for en part",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "kontaktperson": {
+            "description": "Kontaktperson hos part dersom det er en organisasjon",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          }
+        }
+      },
+      "milepel.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/milepel.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Milepel V1",
+        "description": "Milepel i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "navn",
+          "startdato"
+        ],
+        "properties": {
+          "navn": {
+            "description": "Navn på milepel",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "startdato": {
+            "description": "Dato for når milepelen begynner på ISO 8601-format",
+            "type": "string",
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "sluttdato": {
+            "description": "Dato for når milepelen slutter på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-18T14:10:11+00:00"
+            ]
+          },
+          "beskrivelse": {
+            "description": "Beskrivelse av milepelen",
+            "$ref": "#/components/schemas/string.nullable"
+          }
+        }
+      },
+      "LenkePredefinertV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Predefinert lenketype inkludert oversettelser.",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "description": "Predefinert type.",
+            "enum": [
+              "SVAR",
+              "KLAGE"
+            ]
+          }
+        }
+      },
+      "LenkeEgendefinertV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Egendefinert lenke. Må sette oversettelse for minst ett språk.",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "not": {
+              "properties": {
+                "bokmal": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "bokmal"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "nynorsk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "nynorsk"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "engelsk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "engelsk"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "nordsamisk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "nordsamisk"
+            ]
+          }
+        ],
+        "properties": {
+          "utseende": {
+            "description": "Definerer hvordan lenken skal vises. Vises som lenke dersom ingen verdi eller null er satt.",
+            "enum": [
+              null,
+              "KNAPP",
+              "LENKE"
+            ]
+          },
+          "bokmal": {
+            "description": "Tekst på bokmål.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "nynorsk": {
+            "description": "Tekst på nynorsk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "engelsk": {
+            "description": "Tekst på engelsk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "nordsamisk": {
+            "description": "Tekst på nordsamisk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          }
+        }
+      },
+      "lenke.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/lenke.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Lenke V1",
+        "description": "Lenke",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "oneOf": [
+          {
+            "not": {
+              "properties": {
+                "predefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "predefinert"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "egendefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "egendefinert"
+            ]
+          }
+        ],
+        "definitions": {
+          "LenkePredefinertV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Predefinert lenketype inkludert oversettelser.",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "description": "Predefinert type.",
+                "enum": [
+                  "SVAR",
+                  "KLAGE"
+                ]
+              }
+            }
+          },
+          "LenkeEgendefinertV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Egendefinert lenke. Må sette oversettelse for minst ett språk.",
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "bokmal": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "bokmal"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nynorsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nynorsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "engelsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "engelsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nordsamisk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nordsamisk"
+                ]
+              }
+            ],
+            "properties": {
+              "utseende": {
+                "description": "Definerer hvordan lenken skal vises. Vises som lenke dersom ingen verdi eller null er satt.",
+                "enum": [
+                  null,
+                  "KNAPP",
+                  "LENKE"
+                ]
+              },
+              "bokmal": {
+                "description": "Tekst på bokmål.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nynorsk": {
+                "description": "Tekst på nynorsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "engelsk": {
+                "description": "Tekst på engelsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nordsamisk": {
+                "description": "Tekst på nordsamisk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              }
+            }
+          }
+        },
+        "properties": {
+          "predefinert": {
+            "description": "Predefinert lenke. Kan ikke settes sammen med egendefinert.",
+            "$ref": "#/components/schemas/LenkePredefinertV1"
+          },
+          "egendefinert": {
+            "description": "Egendefinert lenke. Kan ikke settes sammen med predefinert.",
+            "$ref": "#/components/schemas/LenkeEgendefinertV1"
+          },
+          "url": {
+            "description": "URL som lenken skal peke til.",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "MappeEiendomV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Eiendom for mappe",
+        "additionalProperties": false,
+        "properties": {
+          "matrikkel": {
+            "$ref": "#/components/schemas/matrikkel.v1"
+          },
+          "adresse": {
+            "$ref": "#/components/schemas/mappeadresse.v1"
+          }
+        }
+      },
+      "EdialogSkjemaPredefinertOversettelseV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Predefinert oversettelse.",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "description": "Predefinert type.",
+            "enum": [
+              "SVAR",
+              "KLAGE"
+            ]
+          }
+        }
+      },
+      "EdialogSkjemaEgendefinertOversettelseV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Egendefinert tekst med eventuelle oversettelser. Må ha tekst for minst ett språk.",
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "not": {
+              "properties": {
+                "bokmal": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "bokmal"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "nynorsk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "nynorsk"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "engelsk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "engelsk"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "nordsamisk": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "nordsamisk"
+            ]
+          }
+        ],
+        "properties": {
+          "bokmal": {
+            "description": "Tekst på bokmål.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "nynorsk": {
+            "description": "Tekst på nynorsk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "engelsk": {
+            "description": "Tekst på engelsk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "nordsamisk": {
+            "description": "Tekst på nordsamisk.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          }
+        }
+      },
+      "edialog.skjema.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/edialog.skjema.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Edialog Skjema V1",
+        "description": "Lenke til eDialog-skjema",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "not": {
+              "properties": {
+                "predefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "predefinert"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "egendefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "egendefinert"
+            ]
+          }
+        ],
+        "definitions": {
+          "EdialogSkjemaPredefinertOversettelseV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Predefinert oversettelse.",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "description": "Predefinert type.",
+                "enum": [
+                  "SVAR",
+                  "KLAGE"
+                ]
+              }
+            }
+          },
+          "EdialogSkjemaEgendefinertOversettelseV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Egendefinert tekst med eventuelle oversettelser. Må ha tekst for minst ett språk.",
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "bokmal": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "bokmal"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nynorsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nynorsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "engelsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "engelsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nordsamisk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nordsamisk"
+                ]
+              }
+            ],
+            "properties": {
+              "bokmal": {
+                "description": "Tekst på bokmål.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nynorsk": {
+                "description": "Tekst på nynorsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "engelsk": {
+                "description": "Tekst på engelsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nordsamisk": {
+                "description": "Tekst på nordsamisk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              }
+            }
+          }
+        },
+        "properties": {
+          "predefinert": {
+            "description": "Predefinert type. Disse typene har forhåndsdefinert tekst med oversettelser for støttede språk. Kan ikke settes sammen med egendefinert.",
+            "$ref": "#/components/schemas/EdialogSkjemaPredefinertOversettelseV1"
+          },
+          "egendefinert": {
+            "description": "Egendefinert type som spesifiserer tekst med eventuelle oversettelser. Kan ikke settes sammen med predefinert.",
+            "$ref": "#/components/schemas/EdialogSkjemaEgendefinertOversettelseV1"
+          },
+          "edialogId": {
+            "description": "Id for eDialog mottaker og mal. Dersom denne ikke er satt hentes dette fra konfigurasjon.",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "mappe.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/mappe.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Mappe V1",
+        "description": "Melding som beskriver en mappe",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "tittel"
+        ],
+        "definitions": {
+          "MappeEiendomV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Eiendom for mappe",
+            "additionalProperties": false,
+            "properties": {
+              "matrikkel": {
+                "$ref": "#/components/schemas/matrikkel.v1"
+              },
+              "adresse": {
+                "$ref": "#/components/schemas/mappeadresse.v1"
+              }
+            }
+          }
+        },
+        "properties": {
+          "type": {
+            "description": "Mappens type. Den generelle typen SAK kan benyttes for det som ikke dekkes av noen av de andre typene.",
+            "enum": [
+              "BYGGESAK",
+              "SAK"
+            ]
+          },
+          "tittel": {
+            "description": "Tittel eller navn på arkivenheten. Se feltet M020 tittel i Noark 5.",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "mappeId": {
+            "description": "Entydig identifikasjon av mappen innenfor det arkivet mappen tilhører. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M003 mappeID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "systemId": {
+            "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "saksaar": {
+            "description": "Inngår i M003 mappeID. Viser året saksmappen ble opprettet. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "sakssekvensnummer": {
+            "description": "Inngår i M003 mappeID. Viser rekkefølgen når saksmappen ble opprettet innenfor året. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M012 sakssekvensnummer i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0
+          },
+          "beskrivelse": {
+            "description": "Tekstlig beskrivelse av arkivenheten. Se feltet M021 beskrivelse i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "andreParter": {
+            "description": "Liste med mappens andre parter. Skal ikke inneholde parten definert i minPart.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/part.v1"
+            }
+          },
+          "minPart": {
+            "description": "Part for personen mappen er indeksert for",
+            "$ref": "#/components/schemas/part.v1"
+          },
+          "sistOppdatert": {
+            "description": "Tidspunkt for siste oppdatering på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "avsluttet": {
+            "description": "Tidspunkt for når mappen ble avsluttet på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "erAvsluttet": {
+            "description": "Indikerer om mappen er avsluttet. Har presedens over avsluttet-feltet.",
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "examples": [
+              null,
+              true,
+              false
+            ]
+          },
+          "milepeler": {
+            "description": "Liste med mappens milepeler",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/milepel.v1"
+            }
+          },
+          "navaerendeMilepel": {
+            "description": "Nåværende milepel for mappen",
+            "$ref": "#/components/schemas/milepel.v1"
+          },
+          "saksdato": {
+            "description": "Datoen saken er opprettet. På ISO 8601-format. Se feltet M100 saksdato i Noark 5.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "saksansvarlig": {
+            "description": "Navn på person som er saksansvarlig. Se feltet M306 saksansvarlig i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "lenker": {
+            "description": "Liste med lenker",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lenke.v1"
+            }
+          },
+          "eiendommer": {
+            "description": "Matrikler og adresser som mappen omhandler",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MappeEiendomV1"
+            }
+          },
+          "edialogSkjemaer": {
+            "description": "Skjemaer som kan benyttes til å sende tilbakemelding. Sendes via eDialog til SvarUt, og kan lastes ned via SvarInn. Feltene mappeId, systemId, saksaar og sakssekvensnummer sendes med som metadata.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/edialog.skjema.v1"
+            }
+          }
+        }
+      },
+      "part.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/part.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Part V1",
+        "description": "Part i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "rolle",
+          "fornavn",
+          "etternavn"
+        ],
+        "properties": {
+          "rolle": {
+            "description": "Angivelse av rollen til parten",
+            "enum": [
+              "HOVEDPERSON",
+              "MOR",
+              "FAR",
+              "MEDMOR",
+              "MEDFAR",
+              "VERGE",
+              "FOSTERFORELDER"
+            ]
+          },
+          "fodselsnummer": {
+            "description": "Fødselsnummer",
+            "$ref": "#/components/schemas/string.nullable",
+            "pattern": "^[0-9]{11}$"
+          },
+          "fornavn": {
+            "description": "Fornavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "etternavn": {
+            "description": "Etternavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "milepel.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/milepel.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Milepel V1",
+        "description": "Milepel i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "navn",
+          "startdato"
+        ],
+        "properties": {
+          "navn": {
+            "description": "Navn på milepel",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "startdato": {
+            "description": "Dato for når milepelen begynner på ISO 8601-format",
+            "type": "string",
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "sluttdato": {
+            "description": "Dato for når milepelen slutter på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-18T14:10:11+00:00"
+            ]
+          },
+          "beskrivelse": {
+            "description": "Beskrivelse av milepelen",
+            "$ref": "#/components/schemas/string.nullable"
+          }
+        }
+      },
+      "lenke.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/lenke.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Lenke V1",
+        "description": "Lenke",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "oneOf": [
+          {
+            "not": {
+              "properties": {
+                "predefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "predefinert"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "egendefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "egendefinert"
+            ]
+          }
+        ],
+        "definitions": {
+          "LenkePredefinertV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Predefinert lenketype inkludert oversettelser.",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "description": "Predefinert type.",
+                "enum": [
+                  "SVAR",
+                  "KLAGE"
+                ]
+              }
+            }
+          },
+          "LenkeEgendefinertV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Egendefinert lenke. Må sette oversettelse for minst ett språk.",
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "bokmal": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "bokmal"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nynorsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nynorsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "engelsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "engelsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nordsamisk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nordsamisk"
+                ]
+              }
+            ],
+            "properties": {
+              "utseende": {
+                "description": "Definerer hvordan lenken skal vises. Vises som lenke dersom ingen verdi eller null er satt.",
+                "enum": [
+                  null,
+                  "KNAPP",
+                  "LENKE"
+                ]
+              },
+              "bokmal": {
+                "description": "Tekst på bokmål.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nynorsk": {
+                "description": "Tekst på nynorsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "engelsk": {
+                "description": "Tekst på engelsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nordsamisk": {
+                "description": "Tekst på nordsamisk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              }
+            }
+          }
+        },
+        "properties": {
+          "predefinert": {
+            "description": "Predefinert lenke. Kan ikke settes sammen med egendefinert.",
+            "$ref": "#/components/schemas/LenkePredefinertV1"
+          },
+          "egendefinert": {
+            "description": "Egendefinert lenke. Kan ikke settes sammen med predefinert.",
+            "$ref": "#/components/schemas/LenkeEgendefinertV1"
+          },
+          "url": {
+            "description": "URL som lenken skal peke til.",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "EdialogSkjemaPredefinertOversettelseV1-2": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Predefinert oversettelse.",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "description": "Predefinert type.",
+            "enum": [
+              "SVAR",
+              "KLAGE",
+              "POST"
+            ]
+          }
+        }
+      },
+      "edialog.skjema.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/edialog.skjema.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Edialog Skjema V1",
+        "description": "Lenke til eDialog-skjema",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "not": {
+              "properties": {
+                "predefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "predefinert"
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "egendefinert": {
+                  "const": null
+                }
+              }
+            },
+            "required": [
+              "egendefinert"
+            ]
+          }
+        ],
+        "definitions": {
+          "EdialogSkjemaPredefinertOversettelseV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Predefinert oversettelse.",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "description": "Predefinert type.",
+                "enum": [
+                  "SVAR",
+                  "KLAGE",
+                  "POST"
+                ]
+              }
+            }
+          },
+          "EdialogSkjemaEgendefinertOversettelseV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Egendefinert tekst med eventuelle oversettelser. Må ha tekst for minst ett språk.",
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "bokmal": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "bokmal"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nynorsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nynorsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "engelsk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "engelsk"
+                ]
+              },
+              {
+                "not": {
+                  "properties": {
+                    "nordsamisk": {
+                      "const": null
+                    }
+                  }
+                },
+                "required": [
+                  "nordsamisk"
+                ]
+              }
+            ],
+            "properties": {
+              "bokmal": {
+                "description": "Tekst på bokmål.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nynorsk": {
+                "description": "Tekst på nynorsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "engelsk": {
+                "description": "Tekst på engelsk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              },
+              "nordsamisk": {
+                "description": "Tekst på nordsamisk.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              }
+            }
+          }
+        },
+        "properties": {
+          "predefinert": {
+            "description": "Predefinert type. Disse typene har forhåndsdefinert tekst med oversettelser for støttede språk. Kan ikke settes sammen med egendefinert.",
+            "$ref": "#/components/schemas/EdialogSkjemaPredefinertOversettelseV1-2"
+          },
+          "egendefinert": {
+            "description": "Egendefinert type som spesifiserer tekst med eventuelle oversettelser. Kan ikke settes sammen med predefinert.",
+            "$ref": "#/components/schemas/EdialogSkjemaEgendefinertOversettelseV1"
+          },
+          "edialogId": {
+            "description": "Id for eDialog mottaker og mal. Dersom denne ikke er satt hentes id fra Barnevern-konfigurasjon",
+            "$ref": "#/components/schemas/string.nullable"
+          }
+        }
+      },
+      "mappe.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/mappe.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Mappe V1",
+        "description": "Melding som beskriver en mappe",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "organisasjonsnummer"
+        ],
+        "properties": {
+          "tittel": {
+            "description": "Tittel eller navn på arkivenheten. Se feltet M020 tittel i Noark 5.",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "mappeId": {
+            "description": "Entydig identifikasjon av mappen innenfor det arkivet mappen tilhører. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M003 mappeID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "systemId": {
+            "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "saksaar": {
+            "description": "Inngår i M003 mappeID. Viser året saksmappen ble opprettet. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "sakssekvensnummer": {
+            "description": "Inngår i M003 mappeID. Viser rekkefølgen når saksmappen ble opprettet innenfor året. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M012 sakssekvensnummer i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0
+          },
+          "beskrivelse": {
+            "description": "Tekstlig beskrivelse av arkivenheten. Se feltet M021 beskrivelse i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "andreParter": {
+            "description": "Liste med mappens andre parter. Skal ikke inneholde parten definert i minPart.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/part.v1-2"
+            }
+          },
+          "minPart": {
+            "description": "Part for personen mappen er indeksert for",
+            "$ref": "#/components/schemas/part.v1-2"
+          },
+          "sistOppdatert": {
+            "description": "Tidspunkt for siste oppdatering på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "avsluttet": {
+            "description": "Tidspunkt for når mappen ble avsluttet på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "milepeler": {
+            "description": "Liste med mappens milepeler",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/milepel.v1-2"
+            }
+          },
+          "navaerendeMilepel": {
+            "description": "Nåværende milepel for mappen",
+            "$ref": "#/components/schemas/milepel.v1-2"
+          },
+          "saksdato": {
+            "description": "Datoen saken er opprettet. På ISO 8601-format. Se feltet M100 saksdato i Noark 5.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "saksansvarlig": {
+            "description": "Navn på person som er saksansvarlig. Se feltet M306 saksansvarlig i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "lenker": {
+            "description": "Liste med lenker",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lenke.v1-2"
+            }
+          },
+          "edialogSkjemaer": {
+            "description": "Skjemaer som kan benyttes til å sende tilbakemelding. Sendes via eDialog til SvarUt, og kan lastes ned via SvarInn. Feltene mappeId, systemId, saksaar og sakssekvensnummer sendes med som metadata.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/edialog.skjema.v1-2"
+            }
+          },
+          "organisasjonsnummer": {
+            "description": "Organisasjonsnummer til enheten som er ansvarlig for saken.",
+            "$ref": "#/components/schemas/string.not.blank",
+            "pattern": "^[0-9]{9}$"
+          }
+        }
+      },
+      "MappeIdV1": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "Identifikator for journalpost",
+        "additionalProperties": false,
+        "properties": {
+          "mappeId": {
+            "description": "Entydig identifikasjon av mappen innenfor det arkivet mappen tilhører. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M003 mappeID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "systemId": {
+            "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "saksaar": {
+            "description": "Inngår i M003 mappeID. Viser året saksmappen ble opprettet. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "sakssekvensnummer": {
+            "description": "Inngår i M003 mappeID. Viser rekkefølgen når saksmappen ble opprettet innenfor året. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M012 sakssekvensnummer i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0
+          }
+        }
+      },
+      "korrespondansepart.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/korrespondansepart.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Korrespondansepart V1",
+        "description": "Korrespondansepart i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "navn",
+          "korrespondanseparttype"
+        ],
+        "properties": {
+          "type": {
+            "description": "Korrespondansepartens type",
+            "enum": [
+              "ORGANISASJON",
+              "PERSON",
+              null
+            ]
+          },
+          "id": {
+            "description": "Organisasjonsnummer eller fødselsnummer for part",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "navn": {
+            "description": "Navn på virksomhet eller person som er korrespondansepart",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "korrespondanseparttype": {
+            "description": "Noark korrespondanseparttype. Mulige verdier: EA - avsender, EM - mottaker, EK - kopimottaker, IA - intern avsender, IM - intern mottaker, IK, intern kopimottaker",
+            "enum": [
+              "EA",
+              "EM",
+              "EK",
+              "IA",
+              "IM",
+              "IK"
+            ]
+          },
+          "adresse": {
+            "description": "Adresse for korrespondansepart",
+            "$ref": "#/components/schemas/adresse.v1"
+          },
+          "epost": {
+            "description": "Epost for korrespondansepart",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "telefonnummer": {
+            "description": "Telefonnummer for korrespondansepart",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          },
+          "kontaktperson": {
+            "description": "Kontaktperson hos korrespondansepart dersom det er en organisasjon",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          }
+        }
+      },
+      "int64.nullable": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/types/int64.nullable.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Int64 Nullable",
+        "description": "64-bits integer som også kan være null",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "format": "int64",
+        "minimum": -9223372036854776000,
+        "maximum": 9223372036854776000
+      },
+      "dokument.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/dokument.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Mappedokument V1",
+        "description": "Dokument tilknyttet en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "filnavn",
+          "mimeType",
+          "tittel"
+        ],
+        "properties": {
+          "filnavn": {
+            "description": "Dokumentets filnavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "storrelse": {
+            "description": "Dokumentets storrelse i bytes",
+            "$ref": "#/components/schemas/int64.nullable"
+          },
+          "mimeType": {
+            "description": "Dokumentes MIME type",
+            "$ref": "#/components/schemas/string.not.blank",
+            "examples": [
+              "application/pdf",
+              "image/jpeg",
+              "text/plain"
+            ]
+          },
+          "tittel": {
+            "description": "Dokumentes tittel/visningsnavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "lenke": {
+            "description": "Nedlastingslenke for dokument",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "svarUtFilnummer": {
+            "description": "Nummer i rekken av dokumenter dersom dokumentet er tilknyttet en SvarUt-forsendelse",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 1
+          }
+        }
+      },
+      "journalpost.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/mappe/journalpost.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Journalpost V1",
+        "description": "Melding som beskriver en journalpost",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel"
+        ],
+        "definitions": {
+          "MappeIdV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Identifikator for journalpost",
+            "additionalProperties": false,
+            "properties": {
+              "mappeId": {
+                "description": "Entydig identifikasjon av mappen innenfor det arkivet mappen tilhører. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M003 mappeID i Noark 5.",
+                "$ref": "#/components/schemas/string.nullable"
+              },
+              "systemId": {
+                "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+                "$ref": "#/components/schemas/string.nullable"
+              },
+              "saksaar": {
+                "description": "Inngår i M003 mappeID. Viser året saksmappen ble opprettet. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+                "$ref": "#/components/schemas/int32.nullable",
+                "minimum": 0,
+                "maximum": 9999
+              },
+              "sakssekvensnummer": {
+                "description": "Inngår i M003 mappeID. Viser rekkefølgen når saksmappen ble opprettet innenfor året. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M012 sakssekvensnummer i Noark 5.",
+                "$ref": "#/components/schemas/int32.nullable",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "properties": {
+          "journalposttype": {
+            "description": "Navn på type journalpost. Se feltet M082 journalposttype i Noark 5. Mulige verdier: I - inngående dokument, U - utgående dokument, N - organinternt dokument for oppfølging, X - organinternt dokument uten oppfølging, S - saksframlegg",
+            "enum": [
+              "I",
+              "U",
+              "N",
+              "X",
+              "S",
+              null
+            ]
+          },
+          "tittel": {
+            "description": "Tittel eller navn på arkivenheten. Se feltet M020 tittel i Noark 5.",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "mappeId": {
+            "description": "Identifikator for mappen som journalposten tilhører",
+            "$ref": "#/components/schemas/MappeIdV1"
+          },
+          "journalpostnummer": {
+            "description": "Viser rekkefølgen på journalpostene innenfor saksmappen. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0
+          },
+          "systemId": {
+            "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "registreringsId": {
+            "description": "Entydig identifikasjon av registreringen innenfor arkivet. Vil inkluderes i en eventuell innsynsforespørsel eller innsending via eDialog. Se feltet M004 registreringsID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "journaldato": {
+            "description": "Datoen journalposten er journalført på ISO 8601-format. Se feltet M101 journaldato i Noark 5.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "dokumentetsDato": {
+            "description": "Dato som er påført selve dokumentet. Se feltet M103 dokumentetsDato i Noark 5. ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "svarUtForsendelseId": {
+            "description": "Forsendelse-id dersom dette er sendt via SvarUt til personen denne journalposten er indeksert for",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "eksponertFor": {
+            "description": "Parter som har tilgang til denne journalposten",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/part.v1"
+            }
+          },
+          "beskrivelse": {
+            "description": "Tekstlig beskrivelse av arkivenheten. Se feltet M021 beskrivelse i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "lenker": {
+            "description": "Liste med lenker",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lenke.v1"
+            }
+          },
+          "klagefrist": {
+            "description": "Dato for klagefrist på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "korrespondanseparter": {
+            "description": "Liste med virksomheter eller personer som arkivskaper mottar eller sender arkivdokumenter til",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/korrespondansepart.v1"
+            }
+          },
+          "dokumenter": {
+            "description": "Liste med dokumenter tilknyttet journalposten",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/dokument.v1"
+            }
+          },
+          "edialogSkjemaer": {
+            "description": "Skjemaer som kan benyttes til å sende tilbakemelding. Sendes via eDialog til SvarUt, og kan lastes ned via SvarInn. Feltene i mappeId, samt journalpostnummer, systemId og registreringsId sendes med som metadata.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/edialog.skjema.v1"
+            }
+          },
+          "korrelasjonId": {
+            "$ref": "#/components/schemas/korrelasjon.id"
+          },
+          "forelder": {
+            "$ref": "#/components/schemas/forelder"
+          }
+        }
+      },
+      "PersonPartV1": {
+        "description": "En part som identifiserer en person",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "fornavn",
+          "etternavn"
+        ],
+        "properties": {
+          "fodselsnummer": {
+            "description": "Fødselsnummer",
+            "$ref": "#/components/schemas/string.nullable",
+            "pattern": "^[0-9]{11}$"
+          },
+          "fornavn": {
+            "description": "Fornavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "etternavn": {
+            "description": "Etternavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "OrganisasjonPartV1": {
+        "description": "En part som identifiserer en organisasjon",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "navn"
+        ],
+        "properties": {
+          "organisasjonsnummer": {
+            "description": "Organisasjonsnummer",
+            "$ref": "#/components/schemas/string.nullable",
+            "pattern": "^[0-9]{9}$"
+          },
+          "navn": {
+            "description": "Navn på virksomhet",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "kontaktperson": {
+            "description": "Kontaktperson hos en organisasjon som er avsender eller mottaker, eller part. Se feltet M412 kontaktperson i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable.not.blank"
+          }
+        }
+      },
+      "korrespondansepart.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/korrespondansepart.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Korrespondansepart V1",
+        "description": "Korrespondansepart i en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "korrespondanseparttype"
+        ],
+        "oneOf": [
+          {
+            "properties": {
+              "person": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "person"
+            ]
+          },
+          {
+            "properties": {
+              "organisasjon": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "organisasjon"
+            ]
+          }
+        ],
+        "definitions": {
+          "PersonPartV1": {
+            "description": "En part som identifiserer en person",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "fornavn",
+              "etternavn"
+            ],
+            "properties": {
+              "fodselsnummer": {
+                "description": "Fødselsnummer",
+                "$ref": "#/components/schemas/string.nullable",
+                "pattern": "^[0-9]{11}$"
+              },
+              "fornavn": {
+                "description": "Fornavn",
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "etternavn": {
+                "description": "Etternavn",
+                "$ref": "#/components/schemas/string.not.blank"
+              }
+            }
+          },
+          "OrganisasjonPartV1": {
+            "description": "En part som identifiserer en organisasjon",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "navn"
+            ],
+            "properties": {
+              "organisasjonsnummer": {
+                "description": "Organisasjonsnummer",
+                "$ref": "#/components/schemas/string.nullable",
+                "pattern": "^[0-9]{9}$"
+              },
+              "navn": {
+                "description": "Navn på virksomhet",
+                "$ref": "#/components/schemas/string.not.blank"
+              },
+              "kontaktperson": {
+                "description": "Kontaktperson hos en organisasjon som er avsender eller mottaker, eller part. Se feltet M412 kontaktperson i Noark 5.",
+                "$ref": "#/components/schemas/string.nullable.not.blank"
+              }
+            }
+          }
+        },
+        "properties": {
+          "person": {
+            "description": "Part som er en person",
+            "$ref": "#/components/schemas/PersonPartV1"
+          },
+          "organisasjon": {
+            "description": "Part som er en organisasjon",
+            "$ref": "#/components/schemas/OrganisasjonPartV1"
+          },
+          "korrespondanseparttype": {
+            "description": "Type korrespondansepart\n. Mulige verdier: EA - avsender, EM - mottaker, EK - kopimottaker, IA - intern avsender, IM - intern mottaker, IK, intern kopimottaker. Se feltet M087 korrespondanseparttype i Noark 5.",
+            "enum": [
+              "EA",
+              "EM",
+              "EK",
+              "IA",
+              "IM",
+              "IK"
+            ]
+          }
+        }
+      },
+      "dokument.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/dokument.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Dokument V1",
+        "description": "Dokument tilknyttet en mappe",
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "filnavn",
+          "mimeType",
+          "tittel"
+        ],
+        "properties": {
+          "filnavn": {
+            "description": "Dokumentets filnavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "storrelse": {
+            "description": "Dokumentets storrelse i bytes",
+            "$ref": "#/components/schemas/int64.nullable"
+          },
+          "mimeType": {
+            "description": "Dokumentes MIME type",
+            "$ref": "#/components/schemas/string.not.blank",
+            "examples": [
+              "application/pdf",
+              "image/jpeg",
+              "text/plain"
+            ]
+          },
+          "tittel": {
+            "description": "Dokumentes tittel/visningsnavn",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "lenke": {
+            "description": "Nedlastingslenke for dokument",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "svarUtFilnummer": {
+            "description": "Nummer i rekken av dokumenter dersom dokumentet er tilknyttet en SvarUt-forsendelse",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 1
+          }
+        }
+      },
+      "delmal.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/delmal.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern delmal V1",
+        "description": "Delmål for tiltaksplan",
+        "type": "object",
+        "required": [
+          "id",
+          "beskrivelse"
+        ],
+        "properties": {
+          "id": {
+            "description": "Identifikator for delmål",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "beskrivelse": {
+            "description": "Beskrivelse av delmål",
+            "$ref": "#/components/schemas/string.not.blank"
+          }
+        }
+      },
+      "tiltaksplan.detaljer.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/tiltaksplan.detaljer.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern TiltaksplanDetaljer V1",
+        "description": "Detaljer for en tiltaksplan",
+        "required": [
+          "tiltaksstatus",
+          "startdato",
+          "sluttdato",
+          "delmal"
+        ],
+        "properties": {
+          "tiltaksstatus": {
+            "enum": [
+              "AKTIV",
+              "AVSLUTTET",
+              "MANUELT_AVSLUTTET "
+            ]
+          },
+          "startdato": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sluttdato": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delmal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/delmal.v1"
+            }
+          }
+        }
+      },
+      "journalpost.v1-2": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/barnevern/journalpost.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Barnevern Journalpost V1",
+        "description": "Melding som beskriver en journalpost",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "forelderMeldingId"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "innsynsforesporselStatus": {
+                  "const": "IKKE_FORESPURT"
+                }
+              },
+              "required": [
+                "innsynsforesporselStatus"
+              ]
+            },
+            "then": {
+              "required": [
+                "mappeId",
+                "systemId"
+              ],
+              "properties": {
+                "mappeId": {
+                  "type": "object"
+                },
+                "systemId": {
+                  "$ref": "#/components/schemas/string.not.blank"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dokumenttype": {
+                  "const": "TILTAKSPLAN"
+                }
+              },
+              "required": [
+                "dokumenttype"
+              ]
+            },
+            "then": {
+              "required": [
+                "tiltaksplanDetaljer"
+              ],
+              "properties": {
+                "tiltaksplanDetaljer": {
+                  "type": "object"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "tiltaksplanDetaljer": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ],
+        "definitions": {
+          "MappeIdV1": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Identifikator for journalpost",
+            "additionalProperties": false,
+            "properties": {
+              "mappeId": {
+                "description": "Entydig identifikasjon av mappen innenfor det arkivet mappen tilhører. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M003 mappeID i Noark 5.",
+                "$ref": "#/components/schemas/string.nullable"
+              },
+              "systemId": {
+                "description": "Globalt unik identifikasjon av arkivenheten. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+                "$ref": "#/components/schemas/string.nullable"
+              },
+              "saksaar": {
+                "description": "Inngår i M003 mappeID. Viser året saksmappen ble opprettet. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+                "$ref": "#/components/schemas/int32.nullable",
+                "minimum": 0,
+                "maximum": 9999
+              },
+              "sakssekvensnummer": {
+                "description": "Inngår i M003 mappeID. Viser rekkefølgen når saksmappen ble opprettet innenfor året. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M012 sakssekvensnummer i Noark 5.",
+                "$ref": "#/components/schemas/int32.nullable",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "properties": {
+          "tittel": {
+            "description": "Tittel eller navn på arkivenheten. Se feltet M020 tittel i Noark 5",
+            "$ref": "#/components/schemas/string.not.blank"
+          },
+          "forelderMeldingId": {
+            "description": "meldingId for forelder indeksert med samme integrasjon og under samme Fiks-organisasjon",
+            "$ref": "#/components/schemas/string.not.blank",
+            "format": "uuid"
+          },
+          "journalposttype": {
+            "description": "Navn på type journalpost. Mulige verdier: I - inngående dokument, U - utgående dokument, N - organinternt dokument for oppfølging, X - organinternt dokument uten oppfølging, S - saksframlegg. Se feltet M082 journalposttype i Noark 5.",
+            "enum": [
+              "I",
+              "U",
+              "N",
+              "X",
+              "S",
+              null
+            ]
+          },
+          "mappeId": {
+            "description": "Identifikator for mappen som journalposten tilhører",
+            "$ref": "#/components/schemas/MappeIdV1"
+          },
+          "journalpostnummer": {
+            "description": "Viser rekkefølgen på journalpostene innenfor saksmappen. Vil inkluderes i en eventuell innsending via eDialog. Se feltet M011 saksaar i Noark 5.",
+            "$ref": "#/components/schemas/int32.nullable",
+            "minimum": 0
+          },
+          "systemId": {
+            "description": "Globalt unik identifikasjon av arkivenheten. Påkrevd dersom kanBeOmInnsyn er true. Vil inkluderes i en eventuell innsynsforespørsel eller innsending via eDialog. Se feltet M001 systemID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "registreringsId": {
+            "description": "Entydig identifikasjon av registreringen innenfor arkivet. Vil inkluderes i en eventuell innsynsforespørsel eller innsending via eDialog. Se feltet M004 registreringsID i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "journaldato": {
+            "description": "Datoen journalposten er journalført på ISO 8601-format. Se feltet M101 journaldato i Noark 5.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "dokumentetsDato": {
+            "description": "Dato som er påført selve dokumentet. Se feltet M103 dokumentetsDato i Noark 5. ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "svarUtForsendelseId": {
+            "description": "Forsendelse-id dersom dette er sendt via SvarUt til personen denne journalposten er indeksert for",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "samtykkeId": {
+            "description": "Globalt unik identifikasjon som referanse til et samtykke. Vil inkluderes når det finnes en relasjon til samtykke.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "eksponertFor": {
+            "description": "Parter som har tilgang til denne journalposten",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/part.v1-2"
+            }
+          },
+          "beskrivelse": {
+            "description": "Tekstlig beskrivelse av arkivenheten. Se feltet M021 beskrivelse i Noark 5.",
+            "$ref": "#/components/schemas/string.nullable"
+          },
+          "lenker": {
+            "description": "Liste med lenker",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/lenke.v1-2"
+            }
+          },
+          "klagefrist": {
+            "description": "Dato for klagefrist på ISO 8601-format",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "examples": [
+              "2022-03-16T14:10:11+00:00"
+            ]
+          },
+          "korrespondanseparter": {
+            "description": "Liste med virksomheter eller personer som arkivskaper mottar eller sender arkivdokumenter til",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/korrespondansepart.v1-2"
+            }
+          },
+          "dokumenter": {
+            "description": "Liste med dokumenter tilknyttet journalposten",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/dokument.v1-2"
+            }
+          },
+          "dokumenttype": {
+            "description": "Dokumenttype for journalposten",
+            "enum": [
+              "VEDTAK",
+              "MOTEREFERAT",
+              "TILTAKSPLAN"
+            ]
+          },
+          "innsynsforesporselStatus": {
+            "enum": [
+              "IKKE_FORESPURT",
+              "FORESPURT",
+              "GODKJENT",
+              "AVVIST",
+              null
+            ]
+          },
+          "relaterteJournalposter": {
+            "description": "Liste med meldingId som refererer til barnevernjournalposter indeksert under samme organisasjon og av samme integrasjon som denne journalposten",
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/string.not.blank",
+              "format": "uuid"
+            }
+          },
+          "tidslinje": {
+            "description": "Indikerer om journalposten skal vises på tidslinjen eller ikke. Null-verdi eller ikke satt tilsvarer false.",
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "examples": [
+              null,
+              true,
+              false
+            ]
+          },
+          "edialogSkjemaer": {
+            "description": "Skjemaer som kan benyttes til å sende tilbakemelding. Sendes via eDialog til SvarUt, og kan lastes ned via SvarInn. Feltene i mappeId, samt journalpostnummer, systemId og registreringsId sendes med som metadata.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/edialog.skjema.v1-2"
+            }
+          },
+          "tiltaksplanDetaljer": {
+            "$ref": "#/components/schemas/tiltaksplan.detaljer.v1"
+          }
+        }
+      },
+      "skjema.fil.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/skjema.fil.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Skjemafil V1",
+        "description": "Fil for bruk i skjema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nedlastingslenke",
+          "filnavn",
+          "mimeType",
+          "size"
+        ],
+        "properties": {
+          "nedlastingslenke": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Url til nedlasting av fil"
+          },
+          "filnavn": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Filnavn",
+            "examples": [
+              "skjema.pdf"
+            ]
+          },
+          "mimeType": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "MimeType på fil",
+            "examples": [
+              "application/pdf"
+            ]
+          },
+          "size": {
+            "$ref": "#/components/schemas/int64",
+            "description": "Størrelse på fil i bytes"
+          }
+        }
+      },
+      "innsendt.skjema.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/innsendt.skjema.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Innsendt Skjema V1",
+        "description": "Melding som beskriver et innsendt skjema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "mottaker",
+          "avsender",
+          "innsendtdato",
+          "skjemafil"
+        ],
+        "properties": {
+          "tittel": {
+            "description": "Tittel på skjema",
+            "type": "string",
+            "examples": [
+              "Søknad om fartsdempende tiltak"
+            ]
+          },
+          "mottaker": {
+            "description": "Navn på mottaker av skjema",
+            "type": "string",
+            "examples": [
+              "Bergen kommune boligetaten"
+            ]
+          },
+          "avsender": {
+            "description": "Navn på avsender av skjema",
+            "type": "string",
+            "examples": [
+              "Ola Nordmann"
+            ]
+          },
+          "innsendtdato": {
+            "$ref": "#/components/schemas/int64",
+            "description": "Dato for når skjemaet ble innsendt. Uttrykket som millisekunder etter epoch (1970-01-01 00:00:00, UTC). Kan være negativ."
+          },
+          "skjemafil": {
+            "$ref": "#/components/schemas/skjema.fil.v1"
+          },
+          "vedlegg": {
+            "description": "Vedlegg til skjema",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/skjema.fil.v1"
+            }
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.nullable",
+            "description": "Url til sak, eller videre saksgang i skjemaet"
+          },
+          "korrelasjonId": {
+            "$ref": "#/components/schemas/korrelasjon.id"
+          },
+          "forelder": {
+            "$ref": "#/components/schemas/forelder"
+          }
+        }
+      },
+      "skjema.kladd.v1": {
+        "$id": "https://api.fiks.ks.no/innsyn/schema/domain/skjema.kladd.v1.json",
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "title": "Innsyn Skjemakladd V1",
+        "description": "Melding som beskriver en skjemakladd",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tittel",
+          "endretDato",
+          "url"
+        ],
+        "properties": {
+          "tittel": {
+            "description": "Tittel på skjema",
+            "type": "string",
+            "examples": [
+              "Søknad om fartsdempende tiltak"
+            ]
+          },
+          "mottaker": {
+            "$ref": "#/components/schemas/string.nullable",
+            "description": "Navn på mottaker av skjema",
+            "examples": [
+              "Bergen kommune boligetaten"
+            ]
+          },
+          "avsender": {
+            "$ref": "#/components/schemas/string.nullable",
+            "description": "Navn på avsender av skjema",
+            "examples": [
+              "Ola Nordmann"
+            ]
+          },
+          "endretDato": {
+            "$ref": "#/components/schemas/int64",
+            "description": "Dato for når skjemaet sist var endret/lagret. Uttrykket som millisekunder etter epoch (1970-01-01 00:00:00, UTC). Kan være negativ."
+          },
+          "url": {
+            "$ref": "#/components/schemas/string.not.blank",
+            "description": "Url til skjema kladd for videre utfylling/sletting"
+          },
+          "korrelasjonId": {
+            "$ref": "#/components/schemas/korrelasjon.id"
+          },
+          "forelder": {
+            "$ref": "#/components/schemas/forelder"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "`CHANGE-0001`. Forespørselen er ugyldig, for eksempel ved:\n\n- ugyldig `int64`, negativ verdi eller posisjon etter siste publiserte posisjon\n- ugyldig sidestørrelse\n- ukjente eller gjentatte parametre\n\nRett forespørselen før du prøver på nytt. API-et skal ikke avrunde\neller rette parameterverdier uten å si fra.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "CHANGE-0002. Manglende eller ugyldig autentisering etter avtalt sikkerhetsprofil.",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Påkrevd. Angir kravet til autentisering i den avtalte sikkerhetsprofilen.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "`CHANGE-0003`. Klienten er autentisert, men har ikke tilgang til\nloggen i den forespurte tilgangskonteksten. Ikke endre lagret `changeId`.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Gone": {
+        "description": "`CHANGE-0005`. Nødvendig historikk er slettet. Behold historikken i\nminst 30 døgn fra publisering. Behold eller slett alle oppføringer\nmed samme `changeId` samlet. Svar med en feil hvis API-et ikke kan\nlevere hele gruppen.\n\nSkaff en ny oversikt over gjeldende poster med en tilhørende posisjon\ni loggen. Denne kontrakten beskriver ikke en slik oversikt.\nIkke hopp til den nyeste posisjonen.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "historyExpired": {
+                "value": {
+                  "status": 410,
+                  "message": "Loggen dekker ikke posisjonen. Et nytt grunnlag kreves.",
+                  "errorCode": "CHANGE-0005"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "For mange forespørsler. Svaret har ingen meldingskropp. Vent så lenge\n`Retry-After` angir, eller lenger. Prøv deretter samme forespørsel på nytt.\n",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter"
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "CHANGE-0007. Serverfeil. Prøv igjen senere.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "`CHANGE-0008`. Leverandøren kan ikke gi et svar fra ett og samme\ndatagrunnlag nå. Vent så lenge `Retry-After` angir, eller lenger.\n",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    }
+  }
+}
