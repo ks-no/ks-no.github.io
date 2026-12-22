@@ -30,7 +30,7 @@ Tjenesten tilbyr:
 
 | Grensesnitt | Status | Detaljer |
 |-------------|--------|----------|
-| Register-API | ✅ Tilgjengelig. Kan endres frem til 1. desember | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
+| Register-API | ✅ Tilgjengelig.| [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
 | Rapportering via Altinn (skjema) | 🚧 Kommer | Skjema publiseres via Altinn |
 | Rapportering via API | 🚧 Kommer | [Foreløpig beskrivelse](#rapportering-via-altinn-api) |
 

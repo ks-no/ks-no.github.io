@@ -26,11 +26,11 @@ The service offers:
 
 ### Available interfaces
 
-| Interface | Status | Details |
-|-----------|--------|---------|
-| Register API | ✅ Available. May change until 1 December | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
-| Reporting via Altinn (form) | 🚧 Coming | Schema will be published through Altinn |
-| Reporting via API | 🚧 Coming | [Preliminary description](#reporting-via-the-altinn-api) |
+| Interface | Status        | Details |
+|-----------|---------------|---------|
+| Register API | ✅ Available.  | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
+| Reporting via Altinn (form) | 🚧 Coming     | Schema will be published through Altinn |
+| Reporting via API | 🚧 Coming     | [Preliminary description](#reporting-via-the-altinn-api) |
 
 ## Getting started
 
