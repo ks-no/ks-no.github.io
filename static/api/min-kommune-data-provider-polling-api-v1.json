@@ -59,19 +59,30 @@
         "parameters": [],
         "requestBody": {
           "required": true,
-          "description": "Én mottaker og posisjonen som oppslaget skal fortsette etter",
+          "description": "Én mottaker og posisjonen som oppslaget skal fortsette etter.\n\n**Systemkontroll:** Fødselsnummeret `00000000000` er reservert for kontroll av forbindelse og autentisering. Kontroller token, scope, audience og klientens tilgang til den avtalte tilgangskonteksten som ved andre oppslag. Ikke krev at testmottakeren finnes i kundens data. Etter godkjent autentisering og autorisasjon skal et gyldig oppslag gi `200 OK`, `records: []` og `nextChangeId` lik forespurt `changeId`. Gi aldri metadata eller slettemarkører for denne testmottakeren. Ugyldig token eller manglende tilgang skal fortsatt gi `401` eller `403`. Kontrollen endrer ikke data eller posisjoner.\n",
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MetadataRequest"
               },
               "examples": {
+                "systemCheck": {
+                  "summary": "Kontroller forbindelse og autentisering uten persondata",
+                  "value": {
+                    "eksponertFor": {
+                      "identifikatorType": "FODSELSNUMMER",
+                      "verdi": "00000000000"
+                    },
+                    "changeId": 0,
+                    "pageSize": 1
+                  }
+                },
                 "singleLookup": {
                   "summary": "Første oppslag for én mottaker",
                   "value": {
                     "eksponertFor": {
                       "identifikatorType": "FODSELSNUMMER",
-                      "verdi": "00000000000"
+                      "verdi": "00000000001"
                     },
                     "changeId": 0
                   }
@@ -81,7 +92,7 @@
                   "value": {
                     "eksponertFor": {
                       "identifikatorType": "FODSELSNUMMER",
-                      "verdi": "00000000000"
+                      "verdi": "00000000001"
                     },
                     "changeId": 40,
                     "pageSize": 100
@@ -105,6 +116,13 @@
                   "$ref": "#/components/schemas/MetadataResponse"
                 },
                 "examples": {
+                  "systemCheck": {
+                    "summary": "Godkjent systemkontroll gir alltid en tom liste",
+                    "value": {
+                      "records": [],
+                      "nextChangeId": 0
+                    }
+                  },
                   "intermediatePage": {
                     "summary": "Første side med pageSize 1. Neste forespørsel bruker changeId 41.",
                     "value": {
@@ -114,7 +132,7 @@
                           "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
                           "eksponertFor": {
                             "identifikatorType": "FODSELSNUMMER",
-                            "verdi": "00000000000"
+                            "verdi": "00000000001"
                           },
                           "changeId": 41,
                           "versjon": "FAKTURA_V1",
@@ -141,7 +159,7 @@
                           "fiksOrganisasjonId": "22222222-2222-4222-8222-222222222222",
                           "eksponertFor": {
                             "identifikatorType": "FODSELSNUMMER",
-                            "verdi": "00000000000"
+                            "verdi": "00000000001"
                           },
                           "changeId": 42,
                           "versjon": "FAKTURA_V1",
@@ -245,7 +263,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Send et tilgangstoken fra Maskinporten i `Authorization: Bearer <token>`\nved hver forespørsel. KS Digital oppgir det felles scopet og sitt\norganisasjonsnummer før bruk. Scopeverdien er ikke fastsatt i denne\nspesifikasjonen.\n\nLeverandøren skal kontrollere tokenet før tilgang gis:\n- Kontroller signaturen med Maskinportens signeringsnøkler og tillatte algoritmer.\n- Kontroller `iss` mot Maskinporten for riktig miljø og at tokenet ikke er utløpt.\n  Kontroller også `nbf` hvis feltet finnes.\n- Kontroller at `aud` er lik den avtalte audience-verdien for dette API-et\n  og miljøet. Avvis token uten riktig audience.\n- Kontroller at `scope` inneholder det avtalte scopet som en egen verdi.\n- Kontroller at `consumer.authority` er `iso6523-actorid-upis`, og at\n  `consumer.ID` er `0192:` etterfulgt av KS Digitals avtalte organisasjonsnummer.\n- Avvis token som inneholder `supplier`. Delegert tilgang støttes ikke.\n\nKlienten ber om token med API-ets audience som `resource` i JWT-grantet.\nHver integrasjon og hvert miljø skal ha sin egen stabile audience-verdi.\nEt token for ett API skal ikke gi tilgang til et annet API. Avvis ugyldige\ntoken med `401`. Bruk `403` når et gyldig token har `supplier`, eller ikke\nhar nødvendig scope, organisasjon eller tilgang til kundens data.\n"
+        "description": "Send et tilgangstoken fra Maskinporten i `Authorization: Bearer <token>`\nved hver forespørsel. KS Digitals organisasjonsnummer er\n`931796003`. KS Digital oppgir det felles scopet før bruk. Scopeverdien er\nikke fastsatt i denne spesifikasjonen.\n\nLeverandøren skal kontrollere tokenet før tilgang gis:\n- Kontroller signaturen med Maskinportens signeringsnøkler og tillatte algoritmer.\n- Kontroller `iss` mot Maskinporten for riktig miljø og at tokenet ikke er utløpt.\n  Kontroller også `nbf` hvis feltet finnes.\n- Kontroller at `aud` er lik den avtalte audience-verdien for dette API-et\n  og miljøet. Avvis token uten riktig audience.\n- Kontroller at `scope` inneholder det avtalte scopet som en egen verdi.\n- Kontroller at `consumer.authority` er `iso6523-actorid-upis`, og at\n  `consumer.ID` er `0192:931796003`.\n- Avvis token som inneholder `supplier`. Delegert tilgang støttes ikke.\n\nKlienten ber om token med API-ets audience som `resource` i JWT-grantet.\nHver integrasjon og hvert miljø skal ha sin egen stabile audience-verdi.\nEt token for ett API skal ikke gi tilgang til et annet API. Avvis ugyldige\ntoken med `401`. Bruk `403` når et gyldig token har `supplier`, eller ikke\nhar nødvendig scope, organisasjon eller tilgang til kundens data.\n"
       }
     },
     "headers": {

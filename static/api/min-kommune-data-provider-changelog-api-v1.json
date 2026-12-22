@@ -3,7 +3,7 @@
   "info": {
     "title": "min-kommune-data-provider Changelog API",
     "version": "v1",
-    "description": "Min kommune henter endringer i metadata fra leverandørens logg uten å\nsende mottakerens identifikator. Leverandøren legger til oppføringer uten\nå endre tidligere oppføringer.\n\nOppføringer for opprettelse og oppdatering har `eksponertFor` og\n`meldingMetadata`. En slettemarkør har `deleted: true` og ingen av disse\nfeltene. `meldingMetadata` følger skjemaet angitt i `versjon`. Legg\nskjemaet for nye metadatatyper til i spesifikasjonen.\n\nAPI-et er ikke offentlig selv om spesifikasjonen mangler `securitySchemes`.\nAvtal og innfør regler for autentisering, tilgangskontroll og skille\nmellom kunders data før du bruker API-et.\n",
+    "description": "Min kommune henter endringer i metadata fra leverandørens logg uten å\nsende mottakerens identifikator. Leverandøren legger til oppføringer uten\nå endre tidligere oppføringer.\n\nOppføringer for opprettelse og oppdatering har `eksponertFor` og\n`meldingMetadata`. En slettemarkør har `deleted: true` og ingen av disse\nfeltene. `meldingMetadata` følger skjemaet angitt i `versjon`. Legg\nskjemaet for nye metadatatyper til i spesifikasjonen.\n\nAPI-et krever et Maskinporten-token. Se sikkerhetskravene for `maskinporten`\nog README for konfigurasjon og forutsetninger. Avtal tilgang til hver kundes\ndata før bruk. Tokenet identifiserer KS Digital, ikke kunden eller mottakeren.\n",
     "contact": {
       "name": "Fiks brukerstøtte",
       "url": "https://www.ks.no/fagomrader/digitalisering/utviklingsprosjekter",
@@ -36,6 +36,11 @@
       }
     }
   ],
+  "security": [
+    {
+      "maskinporten": []
+    }
+  ],
   "tags": [
     {
       "name": "changelog",
@@ -50,7 +55,7 @@
         ],
         "operationId": "getMetadataChangelog",
         "summary": "Hent endringer etter en posisjon i loggen",
-        "description": "Henter oppføringer med `changeId` høyere enn `afterChangeId`.\nUten `afterChangeId` starter oppslaget ved `0`, starten av loggen.\nDet er ikke nødvendigvis starten av historikken som er lagret.\nAPI-et svarer med `410` hvis nødvendig historikk er slettet.\nForespørselen har ingen kropp eller mottakerfilter. Ukjente eller\ngjentatte URL-parametre gir `400`.\n\n**Leverandøren:** Sorter etter `changeId`, laveste først. Velg de første `pageSize`\noppføringene, eller alle hvis det er færre. Ta med resten av gruppen\nmed samme `changeId` som den siste valgte oppføringen. Ikke hopp over\noppføringer. Stopp etter gruppen. Det er ingen fast grense for hvor\nmange oppføringer siden kan ha. Svar med en feil hvis API-et ikke kan\nlevere hele gruppen. Ikke gi et ufullstendig resultat eller en høyere\nposisjon.\n\nNye endringer skal ha høyere `changeId` enn posisjonene som allerede\ner synlige i samme tilgangskontekst. Gjør alle oppføringer med samme\n`changeId` tilgjengelige samtidig. Gi dem på samme side. Kravene\ngjelder også ved forsinkede transaksjoner, justering av klokken og\nomstart. Klokkeslett alene er ikke nok. Det er heller ikke nok å\ntildele sekvensnummer før transaksjonen er bekreftet.\n\nBehold innhold og rekkefølge i tidligere oppføringer så lenge\nhistorikken er lagret. Gi hver endring av samme post som en egen\noppføring. Opprettelser og oppdateringer har hele `meldingMetadata`.\nSlettemarkører har `deleted: true`. Hvert svar er en ny side.\nNye oppføringer kan bli synlige mellom forespørsler eller ved nye forsøk.\n\n**Klienten:** Ikke forkast oppføringer bare fordi de har samme\n`changeId`. Behandle hele siden slik at resultatet ikke går tapt ved avbrudd.\nLagre deretter `nextChangeId`, som er `changeId` for siste oppføring.\nBruk verdien som `afterChangeId` i neste forespørsel. Når `changes`\ner tom, er `nextChangeId` lik `afterChangeId` eller `0` hvis du ikke\nsendte parameteren. Vent da til neste pollingrunde.\n\nVed oppstart eller utløpt historikk trenger du en logg som\ninneholder alle relevante opprettelser, eller en avtalt oversikt\nover gjeldende poster med en tilhørende posisjon i loggen.\n",
+        "description": "Henter oppføringer med `changeId` høyere enn `afterChangeId`.\nUten `afterChangeId` starter oppslaget ved `0`, starten av loggen.\nForespørselen har ingen kropp eller mottakerfilter. Ukjente eller\ngjentatte URL-parametre gir `400`.\n\n**Leverandøren:** Sorter etter `changeId`, laveste først. Velg de første `pageSize`\noppføringene, eller alle hvis det er færre. Ta med resten av gruppen\nmed samme `changeId` som den siste valgte oppføringen. Ikke hopp over\noppføringer. Stopp etter gruppen. Det er ingen fast grense for hvor\nmange oppføringer siden kan ha. Svar med en feil hvis API-et ikke kan\nlevere hele gruppen. Ikke gi et ufullstendig resultat eller en høyere\nposisjon.\n\nNye endringer skal ha høyere `changeId` enn posisjonene som allerede\ner synlige i samme tilgangskontekst. Gjør alle oppføringer med samme\n`changeId` tilgjengelige samtidig. Gi dem på samme side. Kravene\ngjelder også ved forsinkede transaksjoner, justering av klokken og\nomstart. Klokkeslett alene er ikke nok. Det er heller ikke nok å\ntildele sekvensnummer før transaksjonen er bekreftet.\n\nBehold hele loggen, inkludert alle relevante opprettelser og slettemarkører,\nså lenge loggen er i bruk. Behold innholdet og rekkefølgen. Klienten skal\nkunne lese hele loggen på nytt fra `0`. Gi hver endring av samme post som\nen egen oppføring. Opprettelser og oppdateringer har hele `meldingMetadata`.\nSlettemarkører har `deleted: true`. Hvert svar er en ny side.\nNye oppføringer kan bli synlige mellom forespørsler eller ved nye forsøk.\n\n**Klienten:** Ikke forkast oppføringer bare fordi de har samme\n`changeId`. Behandle hele siden slik at resultatet ikke går tapt ved avbrudd.\nLagre deretter `nextChangeId`, som er `changeId` for siste oppføring.\nBruk verdien som `afterChangeId` i neste forespørsel. Når `changes`\ner tom, er `nextChangeId` lik `afterChangeId` eller `0` hvis du ikke\nsendte parameteren. Vent da til neste pollingrunde.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AfterChangeId"
@@ -242,9 +247,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "410": {
-            "$ref": "#/components/responses/Gone"
-          },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           },
@@ -259,12 +261,20 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "maskinporten": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Send et tilgangstoken fra Maskinporten i `Authorization: Bearer <token>`\nved hver forespørsel. KS Digitals organisasjonsnummer er\n`931796003`. KS Digital oppgir det felles scopet før bruk. Scopeverdien er\nikke fastsatt i denne spesifikasjonen.\n\nLeverandøren skal kontrollere tokenet før tilgang gis:\n- Kontroller signaturen med Maskinportens signeringsnøkler og tillatte algoritmer.\n- Kontroller `iss` mot Maskinporten for riktig miljø og at tokenet ikke er utløpt.\n  Kontroller også `nbf` hvis feltet finnes.\n- Kontroller at `aud` er lik den avtalte audience-verdien for dette API-et\n  og miljøet. Avvis token uten riktig audience.\n- Kontroller at `scope` inneholder det avtalte scopet som en egen verdi.\n- Kontroller at `consumer.authority` er `iso6523-actorid-upis`, og at\n  `consumer.ID` er `0192:931796003`.\n- Avvis token som inneholder `supplier`. Delegert tilgang støttes ikke.\n\nKlienten ber om token med API-ets audience som `resource` i JWT-grantet.\nHver integrasjon og hvert miljø skal ha sin egen stabile audience-verdi.\nEt token for ett API skal ikke gi tilgang til et annet API. Avvis ugyldige\ntoken med `401`. Bruk `403` når et gyldig token har `supplier`, eller ikke\nhar nødvendig scope, organisasjon eller tilgang til kundens data.\n"
+      }
+    },
     "parameters": {
       "AfterChangeId": {
         "name": "afterChangeId",
         "in": "query",
         "required": false,
-        "description": "Lagret posisjon fra forrige side du behandlet. API-et gir oppføringer\nmed høyere `changeId`. `0` er starten av loggen. API-et svarer med\n`400` hvis posisjonen er høyere enn den siste publiserte posisjonen.\nHvis nødvendig historikk er slettet, svarer API-et med `410`.\n",
+        "description": "Lagret posisjon fra forrige side du behandlet. API-et gir oppføringer\nmed høyere `changeId`. `0` er starten av loggen. API-et svarer med\n`400` hvis posisjonen er høyere enn den siste publiserte posisjonen.\n",
         "schema": {
           "$ref": "#/components/schemas/ChangeId",
           "default": 0
@@ -580,7 +590,6 @@
                   400,
                   401,
                   403,
-                  410,
                   500,
                   503
                 ]
@@ -592,12 +601,11 @@
               },
               "errorCode": {
                 "type": "string",
-                "description": "- `CHANGE-0001`: Ugyldig forespørsel\n- `CHANGE-0002`: Manglende eller ugyldig autentisering\n- `CHANGE-0003`: Ingen tilgang\n- `CHANGE-0005`: Nødvendig historikk mangler\n- `CHANGE-0007`: Intern feil\n- `CHANGE-0008`: Midlertidig utilgjengelig\n",
+                "description": "- `CHANGE-0001`: Ugyldig forespørsel\n- `CHANGE-0002`: Manglende eller ugyldig autentisering\n- `CHANGE-0003`: Ingen tilgang\n- `CHANGE-0007`: Intern feil\n- `CHANGE-0008`: Midlertidig utilgjengelig\n",
                 "enum": [
                   "CHANGE-0001",
                   "CHANGE-0002",
                   "CHANGE-0003",
-                  "CHANGE-0005",
                   "CHANGE-0007",
                   "CHANGE-0008"
                 ]
@@ -3803,10 +3811,10 @@
         }
       },
       "Unauthorized": {
-        "description": "CHANGE-0002. Manglende eller ugyldig autentisering etter avtalt sikkerhetsprofil.",
+        "description": "`CHANGE-0002`. Manglende eller ugyldig Maskinporten-token.",
         "headers": {
           "WWW-Authenticate": {
-            "description": "Påkrevd. Angir kravet til autentisering i den avtalte sikkerhetsprofilen.",
+            "description": "Påkrevd. Angir `Bearer` som autentiseringsmetode.",
             "required": true,
             "schema": {
               "type": "string",
@@ -3828,25 +3836,6 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ErrorResponse"
-            }
-          }
-        }
-      },
-      "Gone": {
-        "description": "`CHANGE-0005`. Nødvendig historikk er slettet. Behold historikken i\nminst 30 døgn fra publisering. Behold eller slett alle oppføringer\nmed samme `changeId` samlet. Svar med en feil hvis API-et ikke kan\nlevere hele gruppen.\n\nSkaff en ny oversikt over gjeldende poster med en tilhørende posisjon\ni loggen. Denne kontrakten beskriver ikke en slik oversikt.\nIkke hopp til den nyeste posisjonen.\n",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "examples": {
-              "historyExpired": {
-                "value": {
-                  "status": 410,
-                  "message": "Loggen dekker ikke posisjonen. Et nytt grunnlag kreves.",
-                  "errorCode": "CHANGE-0005"
-                }
-              }
             }
           }
         }
