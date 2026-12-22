@@ -17,7 +17,7 @@ Tjenesten tilbyr:
 - Rapportering av omsetning fra overnatting via Altinn-skjema (kommer)
 - Rapportering via API for automatisert innsending fra egne systemer (kommer)
 
-> **Status:** Foreløpig er kun Register-API-et tilgjengelig. API-et kan endres frem til 1. desember. Skjema for rapportering publiseres via Altinn senere, og denne siden oppdateres når det er klart.
+> **Status:** Foreløpig er kun Register-API-et tilgjengelig i produksjon. Skjemaet for rapportering kan du [prøve i testmiljøet til Altinn](#test-altinn-skjemaet). Skjema for rapportering publiseres via Altinn senere, og denne siden oppdateres når det er klart.
 
 ### Hvem er dette for?
 
@@ -30,17 +30,57 @@ Tjenesten tilbyr:
 
 | Grensesnitt | Status | Detaljer |
 |-------------|--------|----------|
-| Register-API | ✅ Tilgjengelig. Kan endres frem til 1. desember | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
-| Rapportering via Altinn (skjema) | 🚧 Kommer | Skjema publiseres via Altinn |
+| Register-API | ✅ Tilgjengelig | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
+| Rapportering via Altinn (skjema) | 🚧 Kommer. Kan testes i TT02 | [Test Altinn-skjemaet](#test-altinn-skjemaet) |
 | Rapportering via API | 🚧 Kommer | [Foreløpig beskrivelse](#rapportering-via-altinn-api) |
 
 ## Kom i gang
 
 1. Bruk Register-API-et for å finne ut hvilke kommuner som har besøksbidrag, og hvilke perioder som gjelder. Du kan kalle det direkte.
-2. Rapportering: skjema og eventuelt rapporterings-API er ikke publisert ennå. Se [API-referanse](#api-referanse) for status.
+2. Rapportering: skjema og eventuelt rapporterings-API er ikke publisert i produksjon ennå, men du kan [teste skjemaet](#test-altinn-skjemaet). Se [API-referanse](#api-referanse) for status.
 
 Register-API-et er åpent. Det krever ingen autentisering, integrasjon eller aktivering.
 
+### Test Altinn-skjemaet
+
+Du kan prøve skjemaet i TT02, som er testmiljøet til Altinn. Der bruker du fiktive personer og virksomheter, så du trenger verken egen bruker eller avtale med oss. Det du sender inn, påvirker ikke produksjon.
+
+> **Bruk bare testdata.** Ikke skriv inn ekte fødselsnummer, navn eller omsetningstall.
+
+#### 1. Logg inn som en fiktiv daglig leder
+
+Bare daglig leder har tilgang til å fylle ut skjemaet for virksomheten. TestID kan finne en for deg:
+
+1. Åpne [skjemaet i TT02](https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet/).
+2. Velg «TestID» som innloggingsmetode.
+3. Trykk på «Hent tilfeldig dagleg leiar». TestID fyller ut fødselsnummeret og viser navnet på personen og virksomheten.
+4. Noter fødselsnummeret og organisasjonsnummeret, så kan du logge inn som samme person senere.
+5. Trykk på «Autentiser». Du trenger ikke passord.
+6. Velg virksomheten du noterte. Altinn kan vise flere virksomheter.
+
+Personen kan ha tilknytning til andre virksomheter uten å være daglig leder der. Velger du en av dem, får du ikke tilgang til skjemaet.
+
+#### 2. Fyll ut og send inn
+
+1. Kontroller at skjemaet viser riktig virksomhet.
+2. Velg kommune. Listen inneholder testkommuner, for eksempel «Storevik kommune».
+3. Velg termin. Den siste avsluttede terminen er valgt på forhånd.
+4. Skriv inn beløp uten mva. og en beskrivelse, for eksempel `80000` og `Hotellrom`. Trykk på «Legg til» hvis du vil ha flere rader. Hver rad får sin egen linje på fakturaen.
+5. Kontroller besøksbidraget, som skjemaet regner ut. Det er 3 % av summen, så 80 000 kroner gir 2 400 kroner.
+6. Trykk på «Neste», se over oppsummeringen og trykk på «Send inn».
+
+Når du får en kvittering, er skjemaet sendt inn. Du finner det igjen ved å logge inn på [tt02.altinn.no](https://tt02.altinn.no/) som samme person og velge virksomheten.
+
+#### Velg testvirksomhet selv
+
+Vil du teste med en bestemt type virksomhet, kan du søke i [Tenor testdatasøk](https://www.skatteetaten.no/testdata/) fra Skatteetaten:
+
+1. Logg inn i Tenor med din egen elektroniske ID.
+2. Søk etter en person som har rollen daglig leder i Enhetsregisteret.
+3. Noter fødselsnummeret til personen og organisasjonsnummeret til virksomheten.
+4. Logg inn i skjemaet med TestID som beskrevet over, men skriv inn fødselsnummeret selv i feltet «Personidentifikator (syntetisk)».
+
+Skal du teste innsending fra et eget system, se [Rapportering via Altinn-API](#rapportering-via-altinn-api).
 
 ## Beskrivelse av tjenesten
 
@@ -77,7 +117,7 @@ Register-API-et er åpent. Det krever ingen autentisering, integrasjon eller akt
 
 **Base-URL per miljø:**
 
-- **Test:** `https://api.test.fiks.ks.no/besoksbidrag-register/api/v1`
+- **Test:** `https://api.fiks.test.ks.no/besoksbidrag-register/api/v1`
 - **Produksjon:** `https://api.fiks.ks.no/besoksbidrag-register/api/v1`
 
 Eksempel:
