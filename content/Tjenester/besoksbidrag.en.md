@@ -15,7 +15,7 @@ The service offers:
 - Reporting of accommodation turnover through an Altinn form (coming)
 - Reporting through an API for automated submission from your own systems (coming)
 
-> **Status:** Currently only the Register API is available. The API may change until 1 December. The reporting schema will be published through Altinn later, and this page will be updated when it is ready.
+> **Status:** Currently only the Register API is available in production. You can [try the reporting form in Altinn's test environment](#test-the-altinn-form). The reporting schema will be published through Altinn later, and this page will be updated when it is ready.
 
 ### Who is this for?
 
@@ -26,18 +26,61 @@ The service offers:
 
 ### Available interfaces
 
-| Interface | Status        | Details |
-|-----------|---------------|---------|
-| Register API | ✅ Available.  | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
-| Reporting via Altinn (form) | 🚧 Coming     | Schema will be published through Altinn |
-| Reporting via API | 🚧 Coming     | [Preliminary description](#reporting-via-the-altinn-api) |
+| Interface | Status | Details |
+|-----------|--------|---------|
+| Register API | ✅ Available | [Swagger / OpenAPI](https://editor-next.swagger.io/?url=https://developers.fiks.ks.no/api/besoksbidrag-register-api-v1.json) |
+| Reporting via Altinn (form) | 🚧 Coming. Can be tested in TT02 | [Test the Altinn form](#test-the-altinn-form) |
+| Reporting via API | 🚧 Coming | [Preliminary description](#reporting-via-the-altinn-api) |
 
 ## Getting started
 
 1. Use the Register API to find out which municipalities have visitor levy, and which periods apply. You can call it directly.
-2. Reporting: the form and any reporting API are not yet published. See [API reference](#api-reference) for status.
+2. Reporting: the form and any reporting API are not yet published in production, but you can [test the form](#test-the-altinn-form). See [API reference](#api-reference) for status.
 
 The Register API is open. It requires no authentication, integration or activation.
+
+### Test the Altinn form
+
+You can try the form in TT02, Altinn's test environment. You use fictitious people and businesses there, so you need neither your own user nor an agreement with us. What you submit does not affect production.
+
+> **Use test data only.** Do not enter real national identity numbers, names or turnover figures.
+
+#### 1. Log in as a fictitious general manager
+
+Only the general manager (daglig leder) has access to fill in the form for the business. TestID can find one for you:
+
+1. Open [the form in TT02](https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet/).
+2. Choose "TestID" as the login method.
+3. Click "Hent tilfeldig dagleg leiar" (get a random general manager). TestID fills in the national identity number and shows the names of the person and the business.
+4. Write down the national identity number and the organisation number, so you can log in as the same person later.
+5. Click "Autentiser" (authenticate). You do not need a password.
+6. Choose the business you wrote down. Altinn may show several businesses.
+
+The person may be connected to other businesses without being the general manager there. If you choose one of those, you will not get access to the form.
+
+#### 2. Fill in and submit
+
+The form is in Norwegian.
+
+1. Check that the form shows the right business.
+2. Choose a municipality under "Kommune". The list contains test municipalities, such as "Storevik kommune".
+3. Choose a term under "Termin". The most recently completed term is already selected.
+4. Enter an amount excluding VAT ("Beløp") and a description ("Beskrivelse"), for example `80000` and `Hotellrom`. Click "Legg til" (add) if you want more rows. Each row gets its own line on the invoice.
+5. Check the visitor levy, which the form calculates. It is 3% of the total, so NOK 80,000 gives NOK 2,400.
+6. Click "Neste" (next), review the summary and click "Send inn" (submit).
+
+When you get a receipt, the form has been submitted. To find it again, log in to [tt02.altinn.no](https://tt02.altinn.no/) as the same person and choose the business.
+
+#### Choose a test business yourself
+
+To test with a particular type of business, search in [Tenor test data search](https://www.skatteetaten.no/en/testdata/) from the Norwegian Tax Administration:
+
+1. Log in to Tenor with your own electronic ID.
+2. Search for a person who has the role of general manager (daglig leder) in Enhetsregisteret.
+3. Write down the person's national identity number and the organisation number of the business.
+4. Log in to the form with TestID as described above, but enter the national identity number yourself in the field "Personidentifikator (syntetisk)".
+
+To test submission from your own system, see [Reporting via the Altinn API](#reporting-via-the-altinn-api).
 
 ## Description of the service
 
@@ -74,7 +117,7 @@ The Register API is open. It requires no authentication, integration or activati
 
 **Base URL per environment:**
 
-- **Test:** `https://api.test.fiks.ks.no/besoksbidrag-register/api/v1`
+- **Test:** `https://api.fiks.test.ks.no/besoksbidrag-register/api/v1`
 - **Production:** `https://api.fiks.ks.no/besoksbidrag-register/api/v1`
 
 Example:
