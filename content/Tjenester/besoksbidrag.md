@@ -41,47 +41,6 @@ Tjenesten tilbyr:
 
 Register-API-et er åpent. Det krever ingen autentisering, integrasjon eller aktivering.
 
-### Test Altinn-skjemaet
-
-Du kan prøve skjemaet i TT02, som er testmiljøet til Altinn. Der bruker du fiktive personer og virksomheter, så du trenger verken egen bruker eller avtale med oss. Det du sender inn, påvirker ikke produksjon.
-
-> **Bruk bare testdata.** Ikke skriv inn ekte fødselsnummer, navn eller omsetningstall.
-
-#### 1. Logg inn som en fiktiv daglig leder
-
-Bare daglig leder har tilgang til å fylle ut skjemaet for virksomheten. TestID kan finne en for deg:
-
-1. Åpne [skjemaet i TT02](https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet/).
-2. Velg «TestID» som innloggingsmetode.
-3. Trykk på «Hent tilfeldig dagleg leiar». TestID fyller ut fødselsnummeret og viser navnet på personen og virksomheten.
-4. Noter fødselsnummeret og organisasjonsnummeret, så kan du logge inn som samme person senere.
-5. Trykk på «Autentiser». Du trenger ikke passord.
-6. Velg virksomheten du noterte. Altinn kan vise flere virksomheter.
-
-Personen kan ha tilknytning til andre virksomheter uten å være daglig leder der. Velger du en av dem, får du ikke tilgang til skjemaet.
-
-#### 2. Fyll ut og send inn
-
-1. Kontroller at skjemaet viser riktig virksomhet.
-2. Velg kommune. Listen inneholder testkommuner, for eksempel «Storevik kommune».
-3. Velg termin. Den siste avsluttede terminen er valgt på forhånd.
-4. Skriv inn beløp uten mva. og en beskrivelse, for eksempel `80000` og `Hotellrom`. Trykk på «Legg til» hvis du vil ha flere rader. Hver rad får sin egen linje på fakturaen.
-5. Kontroller besøksbidraget, som skjemaet regner ut. Det er 3 % av summen, så 80 000 kroner gir 2 400 kroner.
-6. Trykk på «Neste», se over oppsummeringen og trykk på «Send inn».
-
-Når du får en kvittering, er skjemaet sendt inn. Du finner det igjen ved å logge inn på [tt02.altinn.no](https://tt02.altinn.no/) som samme person og velge virksomheten.
-
-#### Velg testvirksomhet selv
-
-Vil du teste med en bestemt type virksomhet, kan du søke i [Tenor testdatasøk](https://www.skatteetaten.no/testdata/) fra Skatteetaten:
-
-1. Logg inn i Tenor med din egen elektroniske ID.
-2. Søk etter en person som har rollen daglig leder i Enhetsregisteret.
-3. Noter fødselsnummeret til personen og organisasjonsnummeret til virksomheten.
-4. Logg inn i skjemaet med TestID som beskrevet over, men skriv inn fødselsnummeret selv i feltet «Personidentifikator (syntetisk)».
-
-Skal du teste innsending fra et eget system, se [Rapportering via Altinn-API](#rapportering-via-altinn-api).
-
 ## Beskrivelse av tjenesten
 
 ### Konsepter og begreper
@@ -108,6 +67,47 @@ Skal du teste innsending fra et eget system, se [Rapportering via Altinn-API](#r
 - Svaret caches og kan være opptil 10 minutter gammelt. Ikke bruk registeret til å hente oppdateringer oftere enn nødvendig.
 - `regulationEffectiveDate` kan være `null` hvis verdien ikke er satt av kommunen.
 - Rapporteringsregler (hva som skal rapporteres, frister og format) publiseres på [Min kommune](https://min.kommune.no/besoksbidrag) når det er klart.
+
+## Test Altinn-skjemaet
+
+Du kan prøve skjemaet i TT02, som er testmiljøet til Altinn. Der bruker du fiktive personer og virksomheter, så du trenger verken egen bruker eller avtale med oss. Det du sender inn, påvirker ikke produksjon.
+
+Her ser du hvordan du tester skjemaet i nettleseren. Skal du teste innsending fra et eget system, se [Test innsending via API i TT02](#test-innsending-via-api-i-tt02).
+
+> **Bruk bare testdata.** Ikke skriv inn ekte fødselsnummer, navn eller omsetningstall.
+
+### 1. Logg inn som en fiktiv daglig leder
+
+Bare daglig leder har tilgang til å fylle ut skjemaet for virksomheten. TestID kan finne en for deg:
+
+1. Åpne [skjemaet i TT02](https://ksdigi.apps.tt02.altinn.no/ksdigi/besoksbidrag-virksomhet/).
+2. Velg «TestID» som innloggingsmetode.
+3. Trykk på «Hent tilfeldig dagleg leiar». TestID fyller ut fødselsnummeret og viser navnet på personen og virksomheten.
+4. Noter fødselsnummeret og organisasjonsnummeret, så kan du logge inn som samme person senere.
+5. Trykk på «Autentiser». Du trenger ikke passord.
+6. Velg virksomheten du noterte. Altinn kan vise flere virksomheter.
+
+Personen kan ha tilknytning til andre virksomheter uten å være daglig leder der. Velger du en av dem, får du ikke tilgang til skjemaet.
+
+### 2. Fyll ut og send inn
+
+1. Kontroller at skjemaet viser riktig virksomhet.
+2. Velg kommune. Listen inneholder testkommuner, for eksempel «Storevik kommune».
+3. Velg termin. Den siste avsluttede terminen er valgt på forhånd.
+4. Skriv inn beløp uten mva. og en beskrivelse, for eksempel `80000` og `Hotellrom`. Trykk på «Legg til» hvis du vil ha flere rader. Hver rad får sin egen linje på fakturaen.
+5. Kontroller besøksbidraget, som skjemaet regner ut. Det er 3 % av summen, så 80 000 kroner gir 2 400 kroner.
+6. Trykk på «Neste», se over oppsummeringen og trykk på «Send inn».
+
+Når du får en kvittering, er skjemaet sendt inn. Du finner det igjen ved å logge inn på [tt02.altinn.no](https://tt02.altinn.no/) som samme person og velge virksomheten.
+
+### Velg testvirksomhet selv
+
+Vil du teste med en bestemt type virksomhet, kan du søke i [Tenor testdatasøk](https://www.skatteetaten.no/testdata/) fra Skatteetaten:
+
+1. Logg inn i Tenor med din egen elektroniske ID.
+2. Søk etter en person som har rollen daglig leder i Enhetsregisteret.
+3. Noter fødselsnummeret til personen og organisasjonsnummeret til virksomheten.
+4. Logg inn i skjemaet med TestID som beskrevet over, men skriv inn fødselsnummeret selv i feltet «Personidentifikator (syntetisk)».
 
 ## API-referanse
 
@@ -159,14 +159,41 @@ Skjemaet for rapportering er en Altinn 3-app, `ksdigi/besoksbidrag-virksomhet`. 
 
 Hele API-et er dokumentert i Swagger på `{app}/swagger`. Datamodellen som JSON Schema får du på `{app}/api/jsonschema/FormData`.
 
+#### Opprett en Maskinporten-klient
+
+For å sende inn via API må systemet ditt ha en Maskinporten-klient. Den som utvikler systemet, oppretter klienten:
+
+- **Har dere laget systemet selv,** oppretter din egen virksomhet klienten.
+- **Bruker dere et innkjøpt system,** oppretter leverandøren én klient for alle kundene sine. Du trenger bare å godkjenne systembrukeren i Altinn.
+
+Du trenger én klient i test og én i produksjon:
+
+1. [Ta i bruk Maskinporten](https://samarbeid.digdir.no/maskinporten/ta-i-bruk-maskinporten/97) hvis virksomheten ikke har gjort det før.
+2. Godta [bruksvilkårene for sluttbrukersystemleverandører](https://samarbeid.digdir.no/altinn/bruksvilkar-sluttbrukersystemleverandorer-i-altinn/3002) i Altinn.
+3. Be om tilgang til scopene i registreringsskjemaet for sluttbrukersystemleverandører, og kryss av for systembruker. Du finner skjemaet under «Få tilgang til systembruker-API» i [Altinns veiledning](https://docs.altinn.studio/nb/authorization/getting-started/systemuser/#sluttbrukersystemleverandør).
+4. Opprett klienten i Samarbeidsportalen for [test](https://sjolvbetjening.test.samarbeid.digdir.no/) eller [produksjon](https://sjolvbetjening.samarbeid.digdir.no/). Legg til scopene i tabellen og en offentlig nøkkel. Altinn viser stegene i [Oppsett av Maskinporten-klient](https://docs.altinn.studio/nb/authorization/getting-started/maskinportenclient/).
+
+| Scope | Brukes til | Tilgang i test | Tilgang i produksjon |
+|-------|------------|----------------|----------------------|
+| `altinn:instances.read` | Hente skjema | Åpent for alle | Må tildeles av Digdir |
+| `altinn:instances.write` | Opprette, fylle ut og sende inn skjema | Åpent for alle | Må tildeles av Digdir |
+| `altinn:authentication/systemregister.write` | Registrere systemet | Må tildeles av Digdir | Må tildeles av Digdir |
+| `altinn:authentication/systemuser.request.write` | Be om systembruker via API | Må tildeles av Digdir | Må tildeles av Digdir |
+| `altinn:authentication/systemuser.request.read` | Se status på forespørselen | Må tildeles av Digdir | Må tildeles av Digdir |
+
+Sier Samarbeidsportalen at virksomheten ikke har tilgang til et scope, må Digdir gi tilgang før klienten kan bruke det.
+
 #### Autentisering med systembruker
 
 Systemet ditt rapporterer på vegne av en virksomhet med en [systembruker](https://docs.altinn.studio/en/authorization/guides/system-vendor/) i Altinn:
 
-1. **Registrer systemet** i Altinns systemregister, med rettigheter til ressursen `app_ksdigi_besoksbidrag-virksomhet`.
-2. **Be om en systembruker** for hver virksomhet du skal rapportere for. Virksomheten godkjenner forespørselen i Altinn.
-3. **Hent et Maskinporten-token** for systembrukeren, med `authorization_details` av typen `urn:altinn:systemuser` og scopene `altinn:instances.read altinn:instances.write`.
-4. **Veksle det inn i et Altinn-token** med `GET https://platform.altinn.no/authentication/api/v1/exchange/maskinporten` (test: `platform.tt02.altinn.no`). Maskinporten-tokenet kan ikke brukes direkte mot appen.
+1. **Opprett en Maskinporten-klient** hvis du ikke har en. Se [Opprett en Maskinporten-klient](#opprett-en-maskinporten-klient).
+2. **Registrer systemet** i Altinns systemregister når klienten har fått scopene. Oppgi klient-ID-en og ressursen `app_ksdigi_besoksbidrag-virksomhet`. Du gjør dette én gang per system.
+3. **Få godkjenning fra hver virksomhet** du skal rapportere for. Daglig leder godkjenner systemet i Altinn, og da oppretter Altinn en systembruker for virksomheten.
+4. **Hent et Maskinporten-token** for systembrukeren med klienten. Bruk `authorization_details` av typen `urn:altinn:systemuser` og scopene `altinn:instances.read altinn:instances.write`.
+5. **Veksle det inn i et Altinn-token** med `GET https://platform.altinn.no/authentication/api/v1/exchange/maskinporten` (test: `platform.tt02.altinn.no`). Maskinporten-tokenet kan ikke brukes direkte mot appen.
+
+**Registrering gir ikke tilgang.** Systemet ligger i registeret med en gang, men registreringen sier bare hva systemet trenger tilgang til. Hver virksomhet bestemmer selv hvem som får rapportere for den. Derfor må daglig leder godkjenne systemet før det kan sende inn noe. Det gjelder også når virksomheten har laget systemet selv.
 
 Altinn-tokenet sendes som `Authorization: Bearer <token>` i alle kallene nedenfor. Se Altinns [veiledning for systembrukere mot Altinn-apper](https://docs.altinn.studio/nb/altinn-studio/v8/guides/integration/sbs/setup/) for detaljer om hvert steg.
 
@@ -277,6 +304,29 @@ Beløp oppgis i kroner, uten mva., og kan ikke være negative.
 | 401 | Mangler eller ugyldig Altinn-token |
 | 403 | Systembrukeren har ikke rett til å rapportere for virksomheten |
 | 409 | Skjemaet har valideringsfeil og kan ikke sendes inn. Se `validationIssues` |
+
+#### Test innsending via API i TT02
+
+Maskinporten-klienten kan eies av enten en ekte virksomhet eller en syntetisk virksomhet (Tenor). Skjemaet må du sende inn for en syntetisk virksomhet. Du kan bruke den samme syntetiske virksomheten til begge deler.
+
+**1. Finn en syntetisk virksomhet** med [TestID](#1-logg-inn-som-en-fiktiv-daglig-leder) eller i [Tenor](#velg-testvirksomhet-selv). Noter organisasjonsnummeret og fødselsnummeret til daglig leder.
+
+**2. [Opprett en Maskinporten-klient](#opprett-en-maskinporten-klient)** i Samarbeidsportalen for test. Eieren må ha tilgang til scopet `altinn:authentication/systemregister.write`:
+
+- **Ekte virksomhet:** Søk om tilgang som beskrevet i veiledningen. Finnes ikke virksomheten i TT02, kontakter du [servicedesk@altinn.no](mailto:servicedesk@altinn.no).
+- **Syntetisk virksomhet:** Logg inn med TestID som daglig leder. Be [servicedesk@altinn.no](mailto:servicedesk@altinn.no) om tilgang, og oppgi organisasjonsnummeret.
+
+**3. [Registrer systemet](https://docs.altinn.studio/nb/authorization/guides/system-vendor/system-user/systemregistration/)** med et Maskinporten-token som har dette scopet. Oppgi klient-ID-en, ressursen `app_ksdigi_besoksbidrag-virksomhet` og `isVisible` lik `true`.
+
+**4. Godkjenn systemet som daglig leder.** Åpne [systemtilganger i TT02](https://am.ui.tt02.altinn.no/accessmanagement/ui/systemuser/overview), og logg inn med TestID. Velg den syntetiske virksomheten, og opprett en systemtilgang for systemet ditt.
+
+Har du `systemuser.request`-scopene, kan systemet i stedet [be om godkjenning via API](https://docs.altinn.studio/nb/authorization/guides/system-vendor/system-user/systemuserrequest/).
+
+**5. Hent et Maskinporten-token for systembrukeren** fra `https://test.maskinporten.no/token`, slik [Altinn viser](https://docs.altinn.studio/nb/altinn-studio/v8/guides/integration/sbs/setup/). Brukte du en egen `externalRef` da du ba om godkjenning via API, må du sende med den samme verdien her.
+
+**6. Send inn skjemaet.** Veksle Maskinporten-tokenet inn i et Altinn-token, og følg [stegene for innsending](#steg-for-innsending) med test-URL-en. Bruk organisasjonsnummeret til den syntetiske virksomheten og en testkommune, for eksempel Storevik kommune (`971032146`).
+
+**7. Kontroller innsendingen.** Hent skjemaet med `GET {app}/instances/{partyId}/{instanceGuid}`, og se at `process.ended` er satt. Du kan også logge inn på [tt02.altinn.no](https://tt02.altinn.no/) som daglig leder og finne skjemaet der.
 
 ---
 
