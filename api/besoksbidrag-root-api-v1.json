@@ -5,7 +5,7 @@
     "description": "Internal API for the Besøksbidrag root interface.",
     "contact": {
       "name": "Fiks brukerstøtte",
-      "url": "https://www.ks.no/fagomrader/digitalisering/utviklingsprosjekter",
+      "url": "https://ksdigital.no/om-oss/kontakt-oss",
       "email": "fiks-utvikling@ks.no"
     },
     "license": {
@@ -51,6 +51,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MunicipalityContactsList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/besoksbidrag-root/api/v1/secrets/reencrypt": {
+      "post": {
+        "tags": [
+          "root"
+        ],
+        "summary": "Re-encrypt stored secrets with the current key",
+        "description": "Re-encrypts every secret stored in the database that is not encrypted with the current encryption key. Used when the encryption key is changed, before the old key is removed. Returns one result per subsystem that stores secrets. A secret that cannot be decrypted (unknown key, or changed value) is counted as failed and left unchanged; the others are still re-encrypted. Requires an authenticated person with ADMIN access to the ROOT resource.",
+        "operationId": "reencryptSecrets",
+        "responses": {
+          "200": {
+            "description": "The secrets are re-encrypted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReencryptionResult"
+                  }
                 }
               }
             }
@@ -132,6 +166,34 @@
             "type": "string",
             "format": "email",
             "description": "Email address of the contact person"
+          }
+        }
+      },
+      "ReencryptionResult": {
+        "type": "object",
+        "description": "Result of re-encrypting the secrets of one subsystem",
+        "required": [
+          "subsystem",
+          "reencrypted",
+          "failed"
+        ],
+        "properties": {
+          "subsystem": {
+            "type": "string",
+            "description": "Name of the subsystem that stores the secrets",
+            "example": "visma"
+          },
+          "reencrypted": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Number of secrets that were re-encrypted with the current key"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "Number of secrets that could not be re-encrypted and still use their old key"
           }
         }
       },

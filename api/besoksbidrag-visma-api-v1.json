@@ -1,0 +1,420 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "KS Besøksbidrag Visma API",
+    "description": "API for municipalities to configure the integration that sends accommodation levies to their Visma Enterprise.",
+    "contact": {
+      "name": "Fiks brukerstøtte",
+      "url": "https://ksdigital.no/om-oss/kontakt-oss",
+      "email": "fiks-utvikling@ks.no"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "https://api.fiks.ks.no",
+      "description": "KS Fiks API host"
+    },
+    {
+      "url": "https://api.test.fiks.ks.no",
+      "description": "KS Fiks TEST API host"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "visma",
+      "description": "Configuration of the Visma integration"
+    }
+  ],
+  "paths": {
+    "/besoksbidrag-konfigurasjon/api/v1/{fiksOrgId}/configuration/visma": {
+      "get": {
+        "tags": [
+          "visma"
+        ],
+        "summary": "Get the Visma configuration for a municipality",
+        "description": "Returns the settings registered for the organization number of the Fiks organization. The client secret is never returned, only whether it is set. Requires an authenticated person with ADMIN access to Besøksbidrag in the Fiks organization.",
+        "operationId": "getConfiguration",
+        "parameters": [
+          {
+            "name": "fiksOrgId",
+            "in": "path",
+            "required": true,
+            "description": "Fiks organization identifier of the municipality",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredVismaConfiguration"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "visma"
+        ],
+        "summary": "Register the Visma configuration for a municipality",
+        "description": "Creates or replaces the settings the integration uses to send accommodation levies to the municipality's Visma Enterprise. The configuration is stored for the organization number of the Fiks organization. The client secret is not part of it, and is kept when the configuration is replaced. Requires an authenticated person with ADMIN access to Besøksbidrag in the Fiks organization.",
+        "operationId": "setConfiguration",
+        "parameters": [
+          {
+            "name": "fiksOrgId",
+            "in": "path",
+            "required": true,
+            "description": "Fiks organization identifier of the municipality",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VismaConfiguration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The configuration is stored"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/besoksbidrag-konfigurasjon/api/v1/{fiksOrgId}/configuration/visma/client-secret": {
+      "put": {
+        "tags": [
+          "visma"
+        ],
+        "summary": "Set the Visma client secret for a municipality",
+        "description": "Encrypts and stores the OAuth client secret the municipality's Visma integration uses. The Visma configuration must be registered first. The secret is never returned. Requires an authenticated person with ADMIN access to Besøksbidrag in the Fiks organization.",
+        "operationId": "setClientSecret",
+        "parameters": [
+          {
+            "name": "fiksOrgId",
+            "in": "path",
+            "required": true,
+            "description": "Fiks organization identifier of the municipality",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientSecret"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The client secret is stored"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "VismaConfiguration": {
+        "type": "object",
+        "required": [
+          "baseUrl",
+          "tokenUrl",
+          "clientId",
+          "externalSystem",
+          "company",
+          "principalNumber",
+          "commodityNumber"
+        ],
+        "properties": {
+          "baseUrl": {
+            "type": "string",
+            "pattern": "^https://\\S+$",
+            "maxLength": 2000,
+            "description": "Root URI of the Visma Enterprise Fakturering web service",
+            "example": "https://kommune.enterprise.visma.no/fakturering_ws"
+          },
+          "tokenUrl": {
+            "type": "string",
+            "pattern": "^https://\\S+$",
+            "maxLength": 2000,
+            "description": "URI where the integration gets OAuth access tokens"
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "OAuth client ID from the municipality"
+          },
+          "externalSystem": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{1,2}$",
+            "description": "System code the municipality has created for KS Besøksbidrag in Visma (externalSystem)",
+            "example": "BB"
+          },
+          "company": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 9999,
+            "description": "Company (firma) in Visma"
+          },
+          "principalNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "Principal number (oppdragsgiver) in Visma"
+          },
+          "commodityNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 9999,
+            "description": "Commodity number (vare) the levy is invoiced with in Visma"
+          },
+          "sendFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Only accommodation levies created from this time are sent. Older ones are invoiced another way. If omitted, a new configuration uses the current time, and an existing one keeps its value."
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether accommodation levies are sent to Visma"
+          }
+        }
+      },
+      "RegisteredVismaConfiguration": {
+        "type": "object",
+        "required": [
+          "baseUrl",
+          "tokenUrl",
+          "clientId",
+          "externalSystem",
+          "company",
+          "principalNumber",
+          "commodityNumber",
+          "sendFrom",
+          "enabled",
+          "clientSecretSet"
+        ],
+        "properties": {
+          "baseUrl": {
+            "type": "string",
+            "description": "Root URI of the Visma Enterprise Fakturering web service",
+            "example": "https://kommune.enterprise.visma.no/fakturering_ws"
+          },
+          "tokenUrl": {
+            "type": "string",
+            "description": "URI where the integration gets OAuth access tokens"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "OAuth client ID from the municipality"
+          },
+          "externalSystem": {
+            "type": "string",
+            "description": "System code the municipality has created for KS Besøksbidrag in Visma (externalSystem)",
+            "example": "BB"
+          },
+          "company": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Company (firma) in Visma"
+          },
+          "principalNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Principal number (oppdragsgiver) in Visma"
+          },
+          "commodityNumber": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Commodity number (vare) the levy is invoiced with in Visma"
+          },
+          "sendFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Only accommodation levies created from this time are sent"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether accommodation levies are sent to Visma"
+          },
+          "clientSecretSet": {
+            "type": "boolean",
+            "description": "Whether the client secret is set. Accommodation levies are not sent until it is."
+          }
+        }
+      },
+      "ClientSecret": {
+        "type": "object",
+        "required": [
+          "clientSecret"
+        ],
+        "properties": {
+          "clientSecret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "OAuth client secret from the municipality"
+          }
+        }
+      },
+      "ErrorMessage": {
+        "type": "object",
+        "properties": {
+          "errorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "httpStatus": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorMessage"
+            }
+          }
+        }
+      }
+    }
+  }
+}
